@@ -7,6 +7,8 @@ computer, so it needs no internet.
 Made with [ruvi](https://github.com/prolaxu/ruvi) (the window) and
 [astroeph](https://github.com/Astroeph/astroeph) (the sky: NASA JPL DE440).
 
+**Download:** [Linux](https://github.com/prolaxu/nitya-panchang/releases/latest/download/Nitya-Panchang-linux-x86_64.AppImage) · [Windows](https://github.com/prolaxu/nitya-panchang/releases/latest/download/Nitya-Panchang-windows-x64.exe) · [Mac](https://github.com/prolaxu/nitya-panchang/releases/latest/download/Nitya-Panchang-mac-universal.dmg)
+
 ![The Day page: the time of day, tithi, nakshatra, muhurtas and choghadiya](docs/day.png)
 
 | | |
@@ -49,18 +51,17 @@ Keys: left and right move a day, month or year, `T` today, `D` day, `M` month.
 
 ## Download
 
-From the [latest release](https://github.com/prolaxu/nitya-panchang/releases/latest):
+| Your computer | Download | Then |
+| --- | --- | --- |
+| **Linux**, 64-bit, from 2022 on | [**Nitya-Panchang-linux-x86_64.AppImage**](https://github.com/prolaxu/nitya-panchang/releases/latest/download/Nitya-Panchang-linux-x86_64.AppImage) | Allow it to run (`chmod +x`, or in its properties) and open it |
+| **Windows** 10 or 11, 64-bit | [**Nitya-Panchang-windows-x64.exe**](https://github.com/prolaxu/nitya-panchang/releases/latest/download/Nitya-Panchang-windows-x64.exe) | Open it, there is nothing to install |
+| **Mac**, Apple silicon or Intel, macOS 11 or newer | [**Nitya-Panchang-mac-universal.dmg**](https://github.com/prolaxu/nitya-panchang/releases/latest/download/Nitya-Panchang-mac-universal.dmg) | Drag the app to Applications |
 
-- **Linux** (64-bit, from 2022 on): the `.AppImage`. Allow it to run
-  (`chmod +x`, or in its properties) and open it.
-- **Windows** 10 or 11 (64-bit): the `.exe`. There is nothing to install.
-- **Mac** (Apple silicon and Intel, macOS 11 or newer): the `.dmg`. Drag the app to
-  Applications.
+[All releases](https://github.com/prolaxu/nitya-panchang/releases), with what is new and the checksums (`SHA256SUMS`).
 
 The programs aren't signed with a paid certificate, so the first time Windows says
 "Windows protected your PC" (choose *More info*, *Run anyway*), and a Mac refuses to
-open it (*System Settings*, *Privacy & Security*, *Open Anyway*). `SHA256SUMS` has the
-checksums of the files.
+open it (*System Settings*, *Privacy & Security*, *Open Anyway*).
 
 ## Build
 

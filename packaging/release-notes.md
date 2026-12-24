@@ -1,10 +1,10 @@
 A simple Hindu panchang for every day and any place in the world, in 14 languages. It works out the real positions of the Sun, Moon and grahas on your computer and needs no internet.
 
-| Your computer | File |
+| Your computer | Download |
 | --- | --- |
-| Linux, 64-bit, from 2022 on | `.AppImage`: allow it to run (`chmod +x`), then open it |
-| Windows 10 or 11, 64-bit | `.exe`: open it, there is nothing to install |
-| Mac, Apple silicon or Intel, macOS 11 or newer | `.dmg`: drag the app to Applications |
+| Linux, 64-bit, from 2022 on | [**Nitya-Panchang-linux-x86_64.AppImage**](https://github.com/prolaxu/nitya-panchang/releases/download/TAG/Nitya-Panchang-linux-x86_64.AppImage): allow it to run (`chmod +x`), then open it |
+| Windows 10 or 11, 64-bit | [**Nitya-Panchang-windows-x64.exe**](https://github.com/prolaxu/nitya-panchang/releases/download/TAG/Nitya-Panchang-windows-x64.exe): open it, there is nothing to install |
+| Mac, Apple silicon or Intel, macOS 11 or newer | [**Nitya-Panchang-mac-universal.dmg**](https://github.com/prolaxu/nitya-panchang/releases/download/TAG/Nitya-Panchang-mac-universal.dmg): drag the app to Applications |
 
 The programs aren't signed with a paid certificate, so the first time:
 

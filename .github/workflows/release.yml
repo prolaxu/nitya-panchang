@@ -61,9 +61,8 @@ jobs:
       - name: it opens
         shell: pwsh
         run: |
-          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"').Matches[0].Groups[1].Value
           New-Item -ItemType Directory -Force dist | Out-Null
-          $exe = "dist/Nitya-Panchang-$version-windows-x64.exe"
+          $exe = "dist/Nitya-Panchang-windows-x64.exe"
           Copy-Item target/release/nitya-panchang.exe $exe
           $env:RUVI_SNAPSHOT = "$PWD/windows.png"; $env:RUVI_WINDOW_SIZE = "1040x860"
           $p = Start-Process $exe -PassThru
@@ -118,6 +117,7 @@ jobs:
           rm -f dist/*.png
           grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
           (cd dist && sha256sum Nitya-Panchang-* > SHA256SUMS && cat SHA256SUMS && test "$(wc -l < SHA256SUMS)" = 3)
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Nitya Panchang ${GITHUB_REF_NAME#v}" --notes-file packaging/release-notes.md dist/*
+          sed "s/TAG/$GITHUB_REF_NAME/g" packaging/release-notes.md > notes.md
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Nitya Panchang ${GITHUB_REF_NAME#v}" --notes-file notes.md dist/*
         env:
           GH_TOKEN: ${{ github.token }}

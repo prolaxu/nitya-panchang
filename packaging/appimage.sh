@@ -3,7 +3,6 @@
 # the tool from github.com/AppImage/appimagetool.
 set -eu
 cd "$(dirname "$0")/.."
-version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 dir=target/AppDir
 rm -rf "$dir"
 install -Dm755 target/release/nitya-panchang "$dir/usr/bin/nitya-panchang"
@@ -16,4 +15,4 @@ ln -s usr/share/icons/hicolor/256x256/apps/nitya-panchang.png "$dir/nitya-pancha
 ln -s nitya-panchang.png "$dir/.DirIcon"
 ln -s usr/bin/nitya-panchang "$dir/AppRun"
 mkdir -p dist
-ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 "$APPIMAGETOOL" --no-appstream "$dir" "dist/Nitya-Panchang-$version-linux-x86_64.AppImage"
+ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 "$APPIMAGETOOL" --no-appstream "$dir" "dist/Nitya-Panchang-linux-x86_64.AppImage"

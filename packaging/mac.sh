@@ -34,4 +34,4 @@ P
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 ln -s /Applications target/dmg/Applications
-hdiutil create -volname "Nitya Panchang" -srcfolder target/dmg -ov -format UDZO "dist/Nitya-Panchang-$version-mac-universal.dmg"
+hdiutil create -volname "Nitya Panchang" -srcfolder target/dmg -ov -format UDZO "dist/Nitya-Panchang-mac-universal.dmg"
