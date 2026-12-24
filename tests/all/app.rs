@@ -581,3 +581,30 @@ fn survives_random_use() {
         }
     });
 }
+
+/// The pictures in the README, with `PICTURES=docs`. Needs a graphics driver.
+#[test]
+fn readme_pictures() {
+    let Some(folder) = std::env::var_os("PICTURES").map(std::path::PathBuf::from) else {
+        return;
+    };
+    let pictures = [
+        ("day", "en", 0, ui::Mode::Day),
+        ("month", "gu", 1, ui::Mode::Day),
+        ("festivals", "en", 2, ui::Mode::Day),
+        ("muhurat", "en", 3, ui::Mode::Day),
+        ("degrees", "en", 5, ui::Mode::Day),
+        ("book", "hi", 5, ui::Mode::Book),
+        ("day-tamil", "ta", 0, ui::Mode::Day),
+    ];
+    for (name, lang, page, mode) in pictures {
+        let own = Settings::parse(&format!("language = {lang}"));
+        let mut s = open(Settings { lang, own_digits: own.own_digits, amanta: own.amanta, ..delhi() }, at(12, 30));
+        s.resize(1040.0, if name.starts_with("day") { 1000.0 } else { 860.0 });
+        let a = &mut s.ui_mut().almanac;
+        a.degrees.go_at(Default::default(), mode);
+        a.open(page);
+        s.settle();
+        s.screenshot(&ui::WINDOW, folder.join(format!("{name}.png"))).unwrap();
+    }
+}
