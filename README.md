@@ -11,12 +11,6 @@ Made with [ruvi](https://github.com/prolaxu/ruvi) (the window) and
 
 ![The Day page: the time of day, tithi, nakshatra, muhurtas and choghadiya](docs/day.png)
 
-| | |
-| --- | --- |
-| ![The festivals of the year, with its eclipses](docs/festivals.png) Festivals and eclipses | ![The month in Gujarati](docs/month.png) The month, in Gujarati |
-| ![Good days for a wedding](docs/muhurat.png) Muhurat | ![Where each graha is now](docs/degrees.png) The degrees of the grahas |
-| ![Degrees by tithi in Hindi, as in a printed panchang](docs/book.png) As in a printed panchang, in Hindi | ![The Day page in Tamil](docs/day-tamil.png) The day, in Tamil |
-
 - **Now:** the choghadiya, tithi and Rahu Kaal of this moment, and how long is left.
 - **The day:** tithi, nakshatra, yoga and karana with their ends, the rising and
   setting of the Sun and Moon, Brahma and Abhijit Muhurta, Rahu Kaal, Yamaganda,
@@ -70,7 +64,7 @@ cargo run --release         # try it
 ./packaging/install.sh      # add it to your menu (Linux)
 ```
 
-`PICTURES=$PWD/docs cargo test readme_pictures` draws the pictures above again.
+`PICTURES=$PWD/docs cargo test readme_picture` draws the picture above again.
 
 A tag like `v0.1.0` makes `.github/workflows/release.yml` build all three and publish
 them.
