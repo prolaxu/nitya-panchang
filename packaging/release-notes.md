@@ -14,3 +14,5 @@ The programs aren't signed with a paid certificate, so the first time:
 Inside: the day's tithi, nakshatra, yoga, karana, choghadiya and Rahu Kaal; the month; the festivals and fasts of the year; eclipses with sutak; muhurats; family dates by tithi; and the degrees of the grahas, also by the hour and as in printed panchangs. Pages can be saved as a picture or a PDF, and festivals as a calendar file. Reminders work on Linux only, for now.
 
 It is a first version: some translations haven't been checked by native speakers. Ask your own tradition or priest when a date matters.
+
+**In Nepal:** this app calculates from the real sky (drik), so it may not match the official Nepali patro and doesn't claim to. Please follow the approved patro there. / नेपालमा: यो एप आधिकारिक पात्रोसँग नमिल्न सक्छ। चाडपर्वका लागि स्वीकृत पात्रो हेर्नुहोस्।

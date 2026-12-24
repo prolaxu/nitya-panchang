@@ -152,6 +152,25 @@ screenshots; with it, take a few languages at a time: `LANGS=hi,ta`.
 
 AGPL-3.0-only, as astroeph is. The place data is GeoNames', CC BY 4.0.
 
+## For users in Nepal
+
+**This app may not match the official Nepali patro, and doesn't claim to.** In Nepal,
+the Nepal Panchanga Nirnayak Bikas Samiti approves the panchangas and decides the dates
+of festivals. Its decisions rest on the judgement of its experts and on tradition, and
+traditional panchangas may follow older methods such as the Surya Siddhanta. This app
+only calculates, from the real positions of the Sun and Moon (*drik*), so a tithi can
+end at another time, and a festival can fall on another day. It has no Bikram Sambat
+dates or public holidays of Nepal, and it isn't approved by the Samiti.
+
+For festivals, rituals and holidays in Nepal, please follow the patro approved there.
+
+**नेपालका प्रयोगकर्ताका लागि:** यो एप नेपालको आधिकारिक पात्रोसँग नमिल्न सक्छ, र मिल्छ भन्ने
+हाम्रो दाबी पनि छैन। नेपालमा पञ्चाङ्ग स्वीकृत गर्ने र चाडपर्वको मिति तोक्ने काम नेपाल पञ्चाङ्ग
+निर्णायक विकास समितिले विज्ञको निर्णय र परम्पराका आधारमा गर्छ। परम्परागत पञ्चाङ्ग सूर्यसिद्धान्त
+जस्ता पुराना विधिमा पनि आधारित हुन सक्छन्। यो एपले भने सूर्य र चन्द्रमाको वास्तविक स्थिति (दृक्)
+बाट मात्र गणना गर्छ। त्यसैले तिथि सकिने समय र चाडपर्वको दिन फरक पर्न सक्छ। यो एप समितिबाट
+स्वीकृत होइन। नेपालमा चाडपर्व, पूजाआजा र बिदाका लागि त्यहाँको स्वीकृत पात्रो हेर्नुहोस्।
+
 ## Credits
 
 The data in the app and what it asks for are in [`NOTICE`](NOTICE).
