@@ -1,0 +1,51 @@
+[package]
+name = "nitya-panchang"
+version = "0.1.0"
+edition = "2024"
+description = "A simple everyday Hindu panchang for any place in the world, from the real sky"
+repository = "https://github.com/prolaxu/nitya-panchang"
+# astroeph is AGPL-3.0, so this app is too.
+license = "AGPL-3.0-only"
+publish = false
+
+[dependencies]
+ruvi = "0.2"
+# Not on crates.io yet. `embedded` puts the ephemeris (1850-2149, 0.4 MB)
+# inside the program, so it works offline.
+astroeph = { git = "https://github.com/Astroeph/astroeph", rev = "f5bd9513b5fb8d290b8d991a6b2c1eb3dc79657b", features = ["embedded"] }
+# Dates, and the time zones of the world with their daylight saving.
+jiff = "1"
+# Unpacks the list of places; ruvi has it already.
+miniz_oxide = "0.8"
+# Pictures of a page, for sharing and for the PDF; ruvi has it already too.
+png = "0.18"
+
+[build-dependencies]
+ruvi-build = "0.2"
+# The icon of the .exe.
+winresource = "0.1"
+
+[workspace]
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+# Reading the ephemeris is slow without optimisation.
+[profile.dev.package.astroeph]
+opt-level = 2
+
+# So is unpacking the places.
+[profile.dev.package.miniz_oxide]
+opt-level = 2
+
+# And packing the pictures.
+[profile.dev.package.png]
+opt-level = 2
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

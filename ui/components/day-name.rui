@@ -1,0 +1,16 @@
+<!-- The name of a weekday over the month. -->
+<rscript>
+import "../theme.rui";
+
+#[derive(ruvi::Props)]
+pub struct Props {
+    pub text: String,
+    pub sunday: bool,
+}
+</rscript>
+
+<template>
+    <box class="px-1 md:px-2.5">
+        <text class="text-xs font-semibold whitespace-nowrap" :color="sunday ? $avoid : $muted">{{ text }}</text>
+    </box>
+</template>

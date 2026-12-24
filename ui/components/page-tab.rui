@@ -1,0 +1,16 @@
+<!-- One of the tabs at the top. -->
+<rscript>
+import "../theme.rui";
+
+#[derive(ruvi::Props)]
+pub struct Props {
+    pub label: String,
+    pub open: bool,
+}
+</rscript>
+
+<template>
+    <box role="tab" :aria-selected="open" class="tap w-fit h-10 px-3" :bg="open ? $accent : transparent">
+        <text class="text-sm font-semibold whitespace-nowrap" :color="open ? $on-accent : $muted">{{ label }}</text>
+    </box>
+</template>

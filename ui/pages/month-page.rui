@@ -1,0 +1,37 @@
+<!-- A month, with the tithi of every day. A click opens the day. -->
+<rscript>
+import "../theme.rui";
+import "../stores/almanac.rs";
+import { nav-button, day-name } from "../components";
+</rscript>
+
+<template>
+    <col class="panel">
+        <row class="items-center gap-2">
+            <col class="gap-0">
+                <text class="text-xl font-bold text-text">{{ almanac.grid_title }}</text>
+                <text class="text-[13] text-muted">{{ almanac.grid_lunar }}</text>
+            </col>
+            <box v-if="!almanac.printing" class="tap w-fit h-10 px-4 border border-line hover:bg-surface-2" @click="almanac.this_month">
+                <text class="text-sm font-semibold text-text">{{ almanac.words.this_month }}</text>
+            </box>
+            <nav-button v-if="!almanac.printing" icon="chevron_left" aria-label="Previous month" @click="almanac.step_month(-1)" />
+            <nav-button v-if="!almanac.printing" icon="chevron_right" aria-label="Next month" @click="almanac.step_month(1)" />
+        </row>
+        <row class="gap-1">
+            <day-name v-for="(w, i) in almanac.week_names" :text="w.name" :sunday="i == 0" />
+        </row>
+        <col class="gap-1">
+            <row v-for="(w, wi) in almanac.weeks" class="gap-1">
+                <col v-for="(d, di) in w.days" class="h-[92] p-1 md:p-2 gap-0.5 rounded-lg overflow-hidden transition-160"
+                     :disabled="d.day == ''" @click="almanac.pick(wi, di)"
+                     :bg="d.day == '' ? transparent : d.today ? $night : d.major ? $avoid-bg : $surface-2"
+                     :border="d.open ? '2 ' + $marigold : '2 ' + transparent">
+                    <text class="text-lg font-bold" :color="d.today ? $moonlight : d.sunday || d.major ? $avoid : $text">{{ d.day }}</text>
+                    <text class="text-xs truncate" :color="d.today ? $dim : $muted">{{ d.tithi }}</text>
+                    <text v-if="d.note != ''" class="text-xs font-semibold truncate" :color="d.today ? $marigold : d.major ? $avoid : $accent">{{ d.note }}</text>
+                </col>
+            </row>
+        </col>
+    </col>
+</template>

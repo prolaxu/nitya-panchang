@@ -1,0 +1,123 @@
+# Builds the app for Linux, Windows and Mac, and opens each once to take a
+# picture of its first page. By hand it stops there; a tag like v0.1.0 also
+# publishes the files.
+name: Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  linux:
+    # Old on purpose: the app needs a glibc as new as the one here.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: sudo apt-get update && sudo apt-get install -y xvfb mesa-vulkan-drivers libegl1 libgl1-mesa-dri libxkbcommon-x11-0 fonts-noto-core desktop-file-utils
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+      - name: AppImage
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/appimagetool" https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+          chmod +x "$RUNNER_TEMP/appimagetool"
+          APPIMAGETOOL="$RUNNER_TEMP/appimagetool" packaging/appimage.sh
+      - name: it opens
+        run: |
+          export APPIMAGE_EXTRACT_AND_RUN=1
+          app=$(ls dist/*.AppImage)
+          RUVI_SNAPSHOT=$PWD/linux.png RUVI_WINDOW_SIZE=1040x860 timeout 120 xvfb-run -a "$app"
+          test -s linux.png
+          # A window that stays open; 124 is timeout's own code.
+          code=0; timeout 15 xvfb-run -a "$app" || code=$?; test "$code" = 124
+      - uses: actions/upload-artifact@v4
+        with: { name: linux, path: dist/*, if-no-files-found: error }
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: picture-linux, path: linux.png }
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      # So it runs without the Visual C++ files.
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      # What fits a window depends on the fonts, which a server hasn't all.
+      - run: cargo test --locked -- --skip every_language_fits
+      - run: cargo build --release --locked
+      - name: it opens
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"').Matches[0].Groups[1].Value
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $exe = "dist/Nitya-Panchang-$version-windows-x64.exe"
+          Copy-Item target/release/nitya-panchang.exe $exe
+          $env:RUVI_SNAPSHOT = "$PWD/windows.png"; $env:RUVI_WINDOW_SIZE = "1040x860"
+          $p = Start-Process $exe -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "no picture in two minutes" }
+          if (-not (Test-Path windows.png)) { throw "no picture, code $($p.ExitCode)" }
+          Remove-Item Env:RUVI_SNAPSHOT
+          $p = Start-Process $exe -PassThru
+          Start-Sleep 15
+          if ($p.HasExited) { throw "the window closed, code $($p.ExitCode)" }
+          $p.Kill()
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: dist/*, if-no-files-found: error }
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: picture-windows, path: windows.png }
+
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked -- --skip every_language_fits
+      - run: packaging/mac.sh
+      - name: it opens
+        run: |
+          app="target/dmg/Nitya Panchang.app/Contents/MacOS/nitya-panchang"
+          open_for() { "$app" & p=$!; for _ in $(seq "$1"); do sleep 1; kill -0 $p 2>/dev/null || { wait $p; return; }; done; kill $p; return 124; }
+          RUVI_SNAPSHOT=$PWD/mac.png RUVI_WINDOW_SIZE=1040x860 open_for 120
+          test -s mac.png
+          code=0; open_for 15 || code=$?; test "$code" = 124
+      - uses: actions/upload-artifact@v4
+        with: { name: mac, path: dist/*, if-no-files-found: error }
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: picture-mac, path: mac.png }
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows, mac]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { path: dist, merge-multiple: true }
+      - run: |
+          rm -f dist/*.png
+          grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+          (cd dist && sha256sum Nitya-Panchang-* > SHA256SUMS && cat SHA256SUMS && test "$(wc -l < SHA256SUMS)" = 3)
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Nitya Panchang ${GITHUB_REF_NAME#v}" --notes-file packaging/release-notes.md dist/*
+        env:
+          GH_TOKEN: ${{ github.token }}

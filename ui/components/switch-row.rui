@@ -1,0 +1,24 @@
+<!-- A setting that is on or off. -->
+<rscript>
+import "../theme.rui";
+
+#[derive(ruvi::Props)]
+pub struct Props {
+    pub label: String,
+    pub on: bool,
+}
+
+#[derive(ruvi::Emits)]
+pub enum Emits {
+    Switched(bool),
+}
+</rscript>
+
+<template>
+    <row role="switch" :aria-checked="on" :aria-label="label" class="py-1 gap-3 items-center rounded-lg" @click="$emit('switched', !on)">
+        <box><text class="text-sm text-text">{{ label }}</text></box>
+        <box class="w-11 h-6 rounded-full transition-160" :bg="on ? $accent : $faint">
+            <box class="w-5 h-5 rounded-full bg-white transition-160" :left="on ? 22 : 2" top="2" />
+        </box>
+    </row>
+</template>

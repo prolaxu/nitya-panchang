@@ -1,0 +1,17 @@
+<!-- A button with only an icon. -->
+<rscript>
+import "../theme.rui";
+
+#[derive(ruvi::Props)]
+pub struct Props {
+    pub icon: String,
+    #[ruvi(default = "$text")]
+    pub color: ruvi::Color,
+}
+</rscript>
+
+<template>
+    <box class="tap w-10 h-10 hover:bg-[#8088a033]">
+        <icon :name="icon" class="text-sm" :color="color" />
+    </box>
+</template>

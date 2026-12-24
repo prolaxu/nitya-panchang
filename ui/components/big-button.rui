@@ -1,0 +1,17 @@
+<!-- The main thing to do in a form or a dialog. -->
+<rscript>
+import "../theme.rui";
+
+#[derive(ruvi::Props)]
+pub struct Props {
+    pub label: String,
+    #[ruvi(default = "true")]
+    pub main: bool,
+}
+</rscript>
+
+<template>
+    <box class="tap h-11 px-4 border border-line" :bg="main ? $accent : $surface-2">
+        <text class="text-sm font-semibold text-center" :color="main ? $on-accent : $text">{{ label }}</text>
+    </box>
+</template>

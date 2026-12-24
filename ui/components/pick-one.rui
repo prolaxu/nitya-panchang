@@ -1,0 +1,31 @@
+<!-- A setting with two choices, side by side. -->
+<rscript>
+import "../theme.rui";
+
+#[derive(ruvi::Props)]
+pub struct Props {
+    pub label: String,
+    pub first: String,
+    pub second: String,
+    pub on: bool,
+}
+
+#[derive(ruvi::Emits)]
+pub enum Emits {
+    Picked(bool),
+}
+</rscript>
+
+<template>
+    <col class="gap-1.5">
+        <text class="text-[13] font-semibold text-muted">{{ label }}</text>
+        <row role="radiogroup" :aria-label="label" class="p-1 gap-1 rounded-xl bg-surface-2 border border-line">
+            <box role="radio" :aria-checked="!on" class="tap min-h-9 py-1 px-1" :bg="on ? transparent : $accent" @click="$emit('picked', false)">
+                <text class="text-sm font-semibold text-center" :color="on ? $muted : $on-accent">{{ first }}</text>
+            </box>
+            <box role="radio" :aria-checked="on" class="tap min-h-9 py-1 px-1" :bg="on ? $accent : transparent" @click="$emit('picked', true)">
+                <text class="text-sm font-semibold text-center" :color="on ? $on-accent : $muted">{{ second }}</text>
+            </box>
+        </row>
+    </col>
+</template>

@@ -1,0 +1,47 @@
+<!-- The festivals and fasts of a year. A click opens the day. -->
+<rscript>
+import "../theme.rui";
+import "../stores/almanac.rs";
+import "../stores/year.rs";
+import { nav-button, text-box } from "../components";
+</rscript>
+
+<template>
+    <col class="gap-4">
+        <row class="gap-2 items-center flex-wrap">
+            <row class="w-fit gap-1 items-center">
+                <nav-button v-if="!almanac.printing" icon="chevron_left" aria-label="Previous year" @click="almanac.year.step(-1)" />
+                <text class="text-3xl font-bold text-text whitespace-nowrap">{{ almanac.year.title }}</text>
+                <nav-button v-if="!almanac.printing" icon="chevron_right" aria-label="Next year" @click="almanac.year.step(1)" />
+            </row>
+            <box v-if="!almanac.printing" class="min-w-[240]">
+                <text-box v-model="almanac.year.search" :hint="almanac.words.find_festival" @changed="almanac.year.find" />
+            </box>
+        </row>
+        <text v-if="almanac.year.months.len == 0 && almanac.year.eclipses.len == 0" class="text-sm text-muted">{{ almanac.words.nothing_found }}</text>
+        <row class="gap-4 flex-wrap items-start">
+            <col v-if="almanac.year.eclipses.len > 0" class="panel md:w-[324]">
+                <text class="title">{{ almanac.words.eclipses }}</text>
+                <col class="gap-0">
+                    <col v-for="(e, i) in almanac.year.eclipses" class="py-1.5 gap-0 rounded-lg hover:bg-surface-2" @click="almanac.pick_eclipse(i)">
+                        <text class="text-xs text-muted">{{ e.date }}</text>
+                        <text class="text-sm font-semibold" :color="e.time == '' ? $muted : $avoid">{{ e.name }}</text>
+                        <text class="text-xs text-text">{{ e.time == '' ? almanac.words.not_seen : e.time }}</text>
+                        <text v-if="e.sutak != ''" class="text-xs text-muted">{{ e.sutak }}</text>
+                    </col>
+                </col>
+            </col>
+            <col v-for="(m, mi) in almanac.year.months" class="panel md:w-[324]">
+                <text class="title">{{ m.name }}</text>
+                <col class="gap-0">
+                    <row v-for="(d, di) in m.days" class="py-1.5 gap-2 items-center rounded-lg hover:bg-surface-2" :opacity="d.past && !almanac.printing ? 0.6 : 1"
+                         @click="almanac.pick_year(mi, di)">
+                        <box class="w-7"><text class="text-[15] font-bold text-text">{{ d.day }}</text></box>
+                        <box class="w-[50]"><text class="text-xs text-muted whitespace-nowrap">{{ d.weekday }}</text></box>
+                        <box><text class="text-sm font-semibold" :color="d.major ? $avoid : $text">{{ d.name }}</text></box>
+                    </row>
+                </col>
+            </col>
+        </row>
+    </col>
+</template>

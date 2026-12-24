@@ -1,0 +1,97 @@
+<!-- The degrees of the nine grahas: a row for each at one moment, or a table of
+     the hours of a day, the days of a month or, as in books, the tithis of half
+     a month, which narrow windows scroll sideways. -->
+<rscript>
+import "../theme.rui";
+import "../stores/almanac.rs";
+import "../stores/degrees.rs";
+import { nav-button, text-box, chip } from "../components";
+</rscript>
+
+<template>
+    <col class="gap-4">
+        <row v-if="!almanac.printing" role="radiogroup" :aria-label="almanac.words.degrees" class="gap-2 flex-wrap">
+            <chip :label="almanac.words.day" :chosen="almanac.degrees.rows.len > 0" @click="almanac.degrees.show_day" />
+            <chip :label="almanac.words.hourly" :chosen="almanac.degrees.hourly" @click="almanac.degrees.show_hours" />
+            <chip :label="almanac.words.month" :chosen="almanac.degrees.monthly" @click="almanac.degrees.show_month" />
+            <chip :label="almanac.words.book" :chosen="almanac.degrees.book" @click="almanac.degrees.show_book" />
+        </row>
+        <col class="panel">
+            <row class="items-center gap-2">
+                <text class="text-lg font-bold text-text">{{ almanac.degrees.title }}</text>
+                <nav-button v-if="!almanac.printing" icon="chevron_left" aria-label="Previous" @click="almanac.degrees.step(-1)" />
+                <nav-button v-if="!almanac.printing" icon="chevron_right" aria-label="Next" @click="almanac.degrees.step(1)" />
+            </row>
+            <row v-if="!almanac.printing && !almanac.degrees.hourly && !almanac.degrees.book" class="gap-2 flex-wrap items-center">
+                <box class="w-[116]">
+                    <text-box v-model="almanac.degrees.time" :hint="almanac.clock_names.twelve" @changed="almanac.degrees.typed" />
+                </box>
+                <chip v-if="!almanac.degrees.monthly" :label="almanac.words.now" :chosen="almanac.degrees.at_now" @click="almanac.degrees.set_now" />
+                <chip :label="almanac.words.sunrise" :chosen="almanac.degrees.at_sunrise" @click="almanac.degrees.set_sunrise" />
+                <chip :label="almanac.words.sunset" :chosen="almanac.degrees.at_sunset" @click="almanac.degrees.set_sunset" />
+            </row>
+            <row v-if="almanac.printing && !almanac.degrees.hourly && !almanac.degrees.book" class="gap-2">
+                <text v-if="almanac.degrees.at_sunrise" class="text-sm font-semibold text-muted">{{ almanac.words.sunrise }}</text>
+                <text v-if="almanac.degrees.at_sunset" class="text-sm font-semibold text-muted">{{ almanac.words.sunset }}</text>
+                <text class="text-sm font-semibold text-muted">{{ almanac.degrees.time }}</text>
+            </row>
+
+            <col v-if="almanac.degrees.rows.len > 0" class="gap-0">
+                <col v-for="r in almanac.degrees.rows" class="gap-0">
+                    <box class="h-px bg-line" />
+                    <row class="py-2.5 gap-3 items-center">
+                        <col class="gap-1 md:flex-row md:items-center">
+                            <row class="gap-2 items-center md:w-[250]">
+                                <text class="text-[15] font-bold text-text">{{ r.name }}</text>
+                                <text v-if="r.retrograde" class="text-xs text-avoid">℞ {{ almanac.words.retrograde }}</text>
+                            </row>
+                            <col class="gap-0">
+                                <row class="w-fit gap-1.5">
+                                    <text class="text-[15] font-semibold text-text whitespace-nowrap">{{ r.degree }}</text>
+                                    <text class="text-[15] font-semibold text-accent whitespace-nowrap">{{ r.sign }}</text>
+                                    <text class="text-[15] font-semibold text-text whitespace-nowrap">{{ r.minutes }}</text>
+                                </row>
+                                <text class="text-xs text-muted">{{ r.full }}</text>
+                            </col>
+                        </col>
+                        <col class="w-[122] md:w-[260] gap-0">
+                            <text class="text-[15] font-semibold text-text">{{ r.nakshatra }}</text>
+                            <text class="text-xs text-muted">{{ r.pada }}</text>
+                        </col>
+                    </row>
+                </col>
+            </col>
+
+            <scroll v-else sideways class="max-h-[2000]">
+                <col class="min-w-[984] gap-0">
+                    <row class="py-2 gap-0">
+                        <box class="w-[84]" />
+                        <box v-for="n in almanac.degrees.names"><text class="text-xs font-semibold text-muted whitespace-nowrap">{{ n.name }}</text></box>
+                    </row>
+                    <row v-for="(d, i) in almanac.degrees.days" class="py-1.5 gap-0 items-center rounded-lg hover:bg-surface-2" :bg="d.today ? $good-bg : transparent"
+                         @click="almanac.degrees.pick(i)">
+                        <col class="w-[84] pl-1.5 gap-0">
+                            <text class="text-[15] font-bold text-text whitespace-nowrap">{{ d.day }}</text>
+                            <text class="text-[11] text-muted whitespace-nowrap">{{ d.time == '' ? d.weekday : d.time }}</text>
+                        </col>
+                        <col v-for="p in d.places" class="gap-0">
+                            <text class="text-[13] font-semibold whitespace-nowrap" :color="p.retrograde ? $avoid : $text">{{ p.degree }}{{ p.retrograde ? ' ℞' : '' }}</text>
+                            <text class="text-[11] text-muted whitespace-nowrap">{{ p.sign }}</text>
+                        </col>
+                    </row>
+                </col>
+            </scroll>
+            <text v-if="almanac.degrees.book" class="text-xs text-muted">{{ almanac.words.book_note }}</text>
+            <text v-if="almanac.degrees.days.len > 0" class="text-xs text-avoid">℞ {{ almanac.words.retrograde }}</text>
+        </col>
+        <col v-if="almanac.degrees.entries.len > 0" class="panel">
+            <text class="title">{{ almanac.words.new_rashi }}</text>
+            <col class="gap-2">
+                <row v-for="e in almanac.degrees.entries" class="gap-3">
+                    <box><text class="text-sm font-semibold text-text">{{ e.what }}</text></box>
+                    <box class="w-fit"><text class="text-sm text-muted whitespace-nowrap">{{ e.when }}</text></box>
+                </row>
+            </col>
+        </col>
+    </col>
+</template>

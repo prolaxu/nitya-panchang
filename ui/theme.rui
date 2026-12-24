@@ -1,0 +1,33 @@
+<!-- A printed almanac: cool paper, ink, sindoor for what to avoid, peacock for
+     what is good, and a night sky for the date. These replace the kit's. -->
+<rscript>
+import "ruvi:theme";
+</rscript>
+
+<style>
+    <color name="bg" value="#eef1f2" />
+    <color name="surface" value="#ffffff" />
+    <color name="surface-2" value="#f4f6f7" />
+    <color name="line" value="#d9dfe3" />
+    <color name="track" value="#1b233314" />
+    <color name="text" value="#1b2333" />
+    <color name="muted" value="#515c70" />
+    <color name="faint" value="#667085" />
+    <color name="accent" value="#2b317a" />
+    <color name="primary" value="#2b317a" />
+    <color name="on-accent" value="#ffffff" />
+    <color name="on-primary" value="#ffffff" />
+    <color name="night" value="#1d2152" />
+    <color name="moonlight" value="#f7ecd0" />
+    <color name="dim" value="#b9bde0" />
+    <color name="marigold" value="#f0a420" />
+    <color name="good" value="#0d6656" />
+    <color name="good-bg" value="#e0f1ec" />
+    <color name="avoid" value="#ad2f18" />
+    <color name="avoid-bg" value="#fae7e2" />
+    <shadow name="card" x="0" y="1" blur="3" color="#1b233314" />
+
+    <class name="panel" apply="p-5 gap-3 rounded-2xl bg-surface border border-line" />
+    <class name="title" apply="text-[15] font-bold text-text" />
+    <class name="tap" apply="rounded-lg justify-center items-center transition-160 press:scale-97" />
+</style>

@@ -1,0 +1,16 @@
+<!-- One of a few to choose from. -->
+<rscript>
+import "../theme.rui";
+
+#[derive(ruvi::Props)]
+pub struct Props {
+    pub label: String,
+    pub chosen: bool,
+}
+</rscript>
+
+<template>
+    <box role="radio" :aria-checked="chosen" class="tap w-fit h-10 px-4 border border-line" :bg="chosen ? $accent : $surface-2">
+        <text class="text-sm font-semibold whitespace-nowrap" :color="chosen ? $on-accent : $text">{{ label }}</text>
+    </box>
+</template>

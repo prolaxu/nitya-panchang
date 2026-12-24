@@ -1,0 +1,20 @@
+<!-- A name on the left and its value on the right. `strong` colors the value too. -->
+<rscript>
+import "../theme.rui";
+
+#[derive(ruvi::Props)]
+pub struct Props {
+    pub label: String,
+    pub value: String,
+    #[ruvi(default = "$muted")]
+    pub color: ruvi::Color,
+    pub strong: bool,
+}
+</rscript>
+
+<template>
+    <row class="gap-3 items-center">
+        <box><text class="text-sm" :color="color">{{ label }}</text></box>
+        <box class="w-fit"><text class="text-sm font-semibold whitespace-nowrap" :color="strong ? color : $text">{{ value }}</text></box>
+    </row>
+</template>

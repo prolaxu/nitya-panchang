@@ -1,0 +1,118 @@
+<!-- The window: the header, the page that is open, and the dialogs. -->
+<rscript>
+import "theme.rui";
+import { space } from "ruvi:kit";
+import "stores/almanac.rs";
+import { nav-button, page-tab, pick-one, switch-row, big-button, text-box, labeled-box } from "components";
+import { day-page, month-page, year-page, muhurat-page, family-page, degrees-page } from "pages";
+</rscript>
+
+<template title="Nitya Panchang" app-id="nitya-panchang" icon="assets/icon.png" width="1040" height="860" min-width="400" min-height="600" bg="$bg">
+    <col align="center" @keydown.left="almanac.turn(-1)" @keydown.right="almanac.turn(1)" @keydown.t="almanac.today"
+         @keydown.m="almanac.open_month" @keydown.d="almanac.open_day">
+        <col max-width="1080" class="p-4 gap-4">
+            <col v-if="!almanac.printing" class="gap-2 lg:flex-row lg:items-center lg:justify-between">
+                <row role="tablist" class="w-fit p-1 gap-1 flex-wrap rounded-xl bg-surface border border-line">
+                    <page-tab v-for="(t, i) in almanac.tabs" :label="t.name" :open="t.open" @click="almanac.open(i)" />
+                </row>
+                <row class="gap-1 items-center lg:w-fit">
+                    <row class="tap w-fit h-10 px-3 gap-2 hover:bg-[#8088a033]" @click="almanac.choose_place">
+                        <icon name="place" class="text-sm text-avoid" />
+                        <text class="text-sm font-semibold text-text whitespace-nowrap">{{ almanac.place }}</text>
+                    </row>
+                    <space />
+                    <nav-button icon="download" :aria-label="almanac.words.share" @click="almanac.open_sharing" />
+                    <nav-button icon="settings" :aria-label="almanac.words.settings" @click="almanac.settings_open = true" />
+                </row>
+            </col>
+            <text v-else class="text-sm font-semibold text-muted">{{ almanac.words.panchang }}  ·  {{ almanac.place }}</text>
+
+            <day-page v-if="almanac.page == 'day'" />
+            <month-page v-else-if="almanac.page == 'month'" />
+            <year-page v-else-if="almanac.page == 'year'" />
+            <muhurat-page v-else-if="almanac.page == 'muhurat'" />
+            <family-page v-else-if="almanac.page == 'family'" />
+            <degrees-page v-else />
+        </col>
+
+        <overlay v-if="almanac.sharing" position="center" backdrop="#0b0e2499" @close="almanac.sharing = false">
+            <col class="panel w-[380]">
+                <text class="title">{{ almanac.words.share }}</text>
+                <big-button :label="almanac.words.picture" :main="false" @click="almanac.share_picture" />
+                <big-button :label="almanac.words.pdf" :main="false" @click="almanac.share_pdf" />
+                <big-button :label="almanac.words.calendar" :main="false" @click="almanac.share_calendar" />
+                <text v-if="almanac.page != 'family'" class="text-xs text-muted">{{ almanac.words.calendar_hint }}</text>
+                <text v-if="almanac.busy" class="text-[13] text-muted">…</text>
+                <text v-if="almanac.saved != ''" class="text-[13] text-text">{{ almanac.saved }}</text>
+            </col>
+        </overlay>
+
+        <overlay v-if="almanac.choosing" position="center" backdrop="#0b0e2499" @close="almanac.close_places">
+            <col class="panel w-[420]">
+                <text class="title">{{ almanac.words.choose_place }}</text>
+                <row class="tap h-11 px-3.5 gap-2 border border-line hover:bg-surface-2" @click="almanac.turn_to_countries">
+                    <box class="w-fit"><text class="text-sm text-muted whitespace-nowrap">{{ almanac.words.country }}</text></box>
+                    <box><text class="text-sm font-semibold text-text truncate">{{ almanac.country }}</text></box>
+                    <icon :name="almanac.picking_country ? 'expand_less' : 'expand_more'" class="text-sm text-muted" />
+                </row>
+                <text-box v-model="almanac.search" :hint="almanac.picking_country ? almanac.words.country : almanac.words.place_hint"
+                          @changed="almanac.find" @entered="almanac.choose_first" />
+                <scroll v-if="almanac.picking_country" class="h-[240]">
+                    <row v-for="(c, i) in almanac.countries" virtual class="h-10 px-3 gap-3 items-center rounded-lg hover:bg-surface-2" @click="almanac.pick_country(i)">
+                        <box><text class="text-sm font-semibold text-text truncate">{{ c.name }}</text></box>
+                        <icon v-if="c.chosen" name="check" class="text-sm text-good" />
+                    </row>
+                </scroll>
+                <scroll v-else class="h-[240]">
+                    <text v-if="almanac.choices.len == 0" class="text-sm text-muted">{{ almanac.words.no_place }}</text>
+                    <row v-for="(c, i) in almanac.choices" virtual class="h-12 px-3 gap-3 items-center rounded-lg hover:bg-surface-2" @click="almanac.choose(i)">
+                        <col class="gap-0">
+                            <text class="text-sm font-semibold text-text truncate">{{ c.name }}</text>
+                            <text class="text-xs text-muted truncate">{{ c.area }}</text>
+                        </col>
+                        <icon v-if="c.chosen" name="check" class="text-sm text-good" />
+                    </row>
+                </scroll>
+                <box class="h-px bg-line" />
+                <row class="gap-2 items-end">
+                    <labeled-box v-model="almanac.latitude" :label="almanac.words.latitude" @entered="almanac.choose_point" />
+                    <labeled-box v-model="almanac.longitude" :label="almanac.words.longitude" @entered="almanac.choose_point" />
+                    <box class="tap w-fit h-11 px-4 bg-accent" @click="almanac.choose_point">
+                        <text class="text-sm font-semibold text-on-accent whitespace-nowrap">{{ almanac.words.use_point }}</text>
+                    </box>
+                </row>
+                <text v-if="almanac.bad_point" class="text-xs text-avoid">{{ almanac.words.bad_point }}</text>
+                <text class="text-xs text-faint">GeoNames.org, CC BY 4.0</text>
+            </col>
+        </overlay>
+
+        <overlay v-if="almanac.settings_open" position="center" backdrop="#0b0e2499" @close="almanac.settings_open = false">
+            <scroll class="panel w-[420] max-h-screen gap-3">
+                <text class="title">{{ almanac.words.settings }}</text>
+                <col class="gap-1.5">
+                    <text class="text-[13] font-semibold text-muted">{{ almanac.words.language }}</text>
+                    <row role="radiogroup" :aria-label="almanac.words.language" class="gap-1 flex-wrap">
+                        <box v-for="(l, i) in almanac.languages" role="radio" :aria-checked="l.chosen" class="tap w-[92] h-9 border border-line"
+                             :bg="l.chosen ? $accent : $surface-2" @click="almanac.pick_language(i)">
+                            <text class="text-sm font-semibold whitespace-nowrap" :color="l.chosen ? $on-accent : $text">{{ l.name }}</text>
+                        </box>
+                    </row>
+                </col>
+                <row class="gap-3">
+                    <pick-one :label="almanac.words.clock" :first="almanac.clock_names.twelve" :second="almanac.clock_names.day"
+                              :on="almanac.clock_24" @picked="almanac.set_clock($event)" />
+                    <pick-one v-if="almanac.has_digits" :label="almanac.words.numbers" first="123" :second="almanac.one_two_three"
+                              :on="almanac.own_digits" @picked="almanac.set_digits($event)" />
+                </row>
+                <pick-one :label="almanac.words.months_end" :first="almanac.words.full_moon"
+                          :second="almanac.words.new_moon" :on="almanac.amanta" @picked="almanac.set_amanta($event)" />
+                <col v-if="almanac.can_remind" class="gap-1">
+                    <text class="text-[13] font-semibold text-muted">{{ almanac.words.reminders }}</text>
+                    <switch-row :label="almanac.words.remind_fasts" :on="almanac.remind_fasts" @switched="almanac.set_remind_fasts($event)" />
+                    <switch-row :label="almanac.words.remind_rahu" :on="almanac.remind_rahu" @switched="almanac.set_remind_rahu($event)" />
+                </col>
+                <big-button :label="almanac.words.done" @click="almanac.settings_open = false" />
+            </scroll>
+        </overlay>
+    </col>
+</template>

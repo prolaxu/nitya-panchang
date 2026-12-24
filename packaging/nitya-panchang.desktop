@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Nitya Panchang
+Comment=Tithi, nakshatra, muhurta and festivals for your place
+Exec=nitya-panchang
+Icon=nitya-panchang
+StartupWMClass=nitya-panchang
+Categories=Utility;Calendar;
+Keywords=panchang;tithi;calendar;hindu;muhurta;

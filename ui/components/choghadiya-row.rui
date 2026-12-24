@@ -1,0 +1,24 @@
+<!-- The eight parts of a day or a night, each with when it starts. -->
+<rscript>
+import "../theme.rui";
+
+#[derive(ruvi::Props)]
+pub struct Props {
+    pub label: String,
+    pub pieces: Vec<Piece>,
+}
+</rscript>
+
+<template>
+    <col class="gap-1.5">
+        <text class="text-[13] font-semibold text-muted">{{ label }}</text>
+        <row class="gap-1 flex-wrap">
+            <box v-for="p in pieces" class="w-[76] px-1.5 py-1.5 gap-0.5 rounded-lg"
+                 :bg="p.worth > 0 ? $good-bg : p.worth < 0 ? $avoid-bg : $surface-2"
+                 :border="p.now ? '2 ' + $text : '2 ' + transparent">
+                <text class="text-[13] font-semibold whitespace-nowrap" :color="p.worth > 0 ? $good : p.worth < 0 ? $avoid : $muted">{{ p.name }}</text>
+                <text class="text-xs text-muted whitespace-nowrap">{{ p.start }}</text>
+            </box>
+        </row>
+    </col>
+</template>

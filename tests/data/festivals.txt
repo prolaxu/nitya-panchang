@@ -1,0 +1,107 @@
+2026-01-14 Makar Sankranti
+2026-01-23 Vasant Panchami
+2026-02-15 Maha Shivaratri
+2026-03-03 Holika Dahan (Holi next day)
+2026-03-19 Ugadi, Gudi Padwa
+2026-03-26 Ram Navami
+2026-04-02 Hanuman Jayanti
+2026-04-19 Akshaya Tritiya
+2026-05-01 Buddha Purnima
+2026-07-16 Rath Yatra
+2026-07-29 Guru Purnima
+2026-08-17 Nag Panchami
+2026-08-28 Raksha Bandhan
+2026-09-04 Krishna Janmashtami
+2026-09-14 Hartalika Teej
+2026-09-14 Ganesh Chaturthi
+2026-09-25 Anant Chaturdashi
+2026-10-10 Sarva Pitru Amavasya
+2026-10-11 Navaratri begins
+2026-10-19 Durga Ashtami
+2026-10-20 Dussehra
+2026-10-25 Sharad Purnima
+2026-10-29 Karwa Chauth
+2026-11-06 Dhanteras
+2026-11-08 Diwali
+2026-11-10 Govardhan Puja
+2026-11-11 Bhai Dooj
+2026-11-15 Chhath Puja
+2026-11-24 Kartika Purnima
+2026-01-14 Shattila
+2026-01-29 Jaya
+2026-02-13 Vijaya
+2026-02-27 Amalaki
+2026-03-15 Papmochani
+2026-03-29 Kamada
+2026-04-13 Varuthini
+2026-04-27 Mohini
+2026-05-13 Apara
+2026-05-27 Padmini
+2026-06-11 Parama
+2026-06-25 Nirjala
+2026-07-10 Yogini
+2026-07-25 Devshayani
+2026-08-09 Kamika
+2026-08-23 Shravana Putrada
+2026-09-07 Aja
+2026-09-22 Parsva
+2026-10-06 Indira
+2026-10-22 Papankusha
+2026-11-05 Rama
+2026-11-20 Devutthana
+2026-12-04 Utpanna
+2026-12-20 Mokshada
+2027-01-15 Makar Sankranti
+2027-02-11 Vasant Panchami
+2027-03-06 Maha Shivaratri
+2027-03-21 Holika Dahan (Holi next day)
+2027-04-07 Ugadi, Gudi Padwa
+2027-04-15 Ram Navami
+2027-04-20 Hanuman Jayanti
+2027-05-09 Akshaya Tritiya
+2027-05-20 Buddha Purnima
+2027-07-05 Rath Yatra
+2027-07-18 Guru Purnima
+2027-08-06 Nag Panchami
+2027-08-17 Raksha Bandhan
+2027-08-25 Krishna Janmashtami
+2027-09-03 Hartalika Teej
+2027-09-04 Ganesh Chaturthi
+2027-09-14 Anant Chaturdashi
+2027-09-29 Sarva Pitru Amavasya
+2027-09-30 Navaratri begins
+2027-10-07 Durga Ashtami
+2027-10-09 Dussehra
+2027-10-14 Sharad Purnima
+2027-10-18 Karwa Chauth
+2027-10-27 Dhanteras
+2027-10-29 Diwali
+2027-10-30 Govardhan Puja
+2027-10-31 Bhai Dooj
+2027-11-04 Chhath Puja
+2027-11-14 Kartika Purnima
+2027-01-03 Saphala
+2027-01-18 Pausha Putrada
+2027-02-02 Shattila
+2027-02-17 Jaya
+2027-03-04 Vijaya
+2027-03-18 Amalaki
+2027-04-02 Papmochani
+2027-04-17 Kamada
+2027-05-02 Varuthini
+2027-05-16 Mohini
+2027-06-01 Apara
+2027-06-14 Nirjala
+2027-06-30 Yogini
+2027-07-14 Devshayani
+2027-07-29 Kamika
+2027-08-12 Shravana Putrada
+2027-08-28 Aja
+2027-09-11 Parsva
+2027-09-26 Indira
+2027-10-11 Papankusha
+2027-10-25 Rama
+2027-11-10 Devutthana
+2027-11-24 Utpanna
+2027-12-09 Mokshada
+2027-12-23 Saphala

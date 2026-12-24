@@ -1,0 +1,55 @@
+<!-- Birthdays, anniversaries and shraddha by tithi, and the form to add one. -->
+<rscript>
+import "../theme.rui";
+import "../stores/almanac.rs";
+import "../stores/family.rs";
+import { nav-button, chip, labeled-box, big-button } from "../components";
+</rscript>
+
+<template>
+    <col class="gap-4">
+        <col v-if="almanac.family.adding" class="panel">
+            <text class="title">{{ almanac.words.add_person }}</text>
+            <row role="radiogroup" class="gap-2 flex-wrap">
+                <chip v-for="(k, i) in almanac.family.kinds" :label="k.name" :chosen="k.chosen" @click="almanac.family.pick_kind(i)" />
+            </row>
+            <labeled-box v-model="almanac.family.name" :label="almanac.words.person_name" @entered="almanac.family.save" />
+            <col class="gap-3 md:flex-row">
+                <labeled-box v-model="almanac.family.date" :label="almanac.words.event_date" @entered="almanac.family.save" />
+                <labeled-box v-model="almanac.family.time" :label="almanac.words.event_time" @entered="almanac.family.save" />
+            </col>
+            <row class="tap h-11 px-3.5 gap-2 border border-line hover:bg-surface-2" @click="almanac.choose_their_place">
+                <box class="w-fit"><text class="text-sm text-muted whitespace-nowrap">{{ almanac.words.place }}</text></box>
+                <box><text class="text-sm font-semibold text-text truncate">{{ almanac.family.place }}</text></box>
+                <icon name="place" class="text-sm text-avoid" />
+            </row>
+            <text v-if="almanac.family.bad" class="text-[13] text-avoid">{{ almanac.words.bad_person }}</text>
+            <row class="gap-2">
+                <big-button :label="almanac.words.save" @click="almanac.family.save" />
+                <nav-button icon="close" aria-label="Close" @click="almanac.family.cancel" />
+            </row>
+        </col>
+        <row v-else-if="!almanac.printing">
+            <big-button :label="almanac.words.add_person" @click="almanac.family.add" />
+        </row>
+
+        <box v-if="almanac.family.rows.len == 0" class="panel">
+            <text class="text-sm text-muted">{{ almanac.words.no_people }}</text>
+        </box>
+        <row v-for="(r, i) in almanac.family.rows" class="panel flex-row items-center">
+            <col class="gap-0.5" @click="almanac.pick_family(i)">
+                <row class="gap-x-2 flex-wrap items-center">
+                    <box class="w-fit"><text class="text-base font-bold text-text">{{ r.name }}</text></box>
+                    <box class="w-fit"><text class="text-[13] text-muted whitespace-nowrap">{{ r.kind }}</text></box>
+                </row>
+                <text class="text-[13] text-muted">{{ r.lunar }}</text>
+                <text class="text-sm font-semibold text-accent">{{ r.next }}</text>
+                <text class="text-xs font-semibold text-good">{{ r.left }}</text>
+            </col>
+            <box v-if="r.going" class="tap w-fit h-10 px-3 bg-avoid" @click="almanac.family.remove(i)">
+                <text class="text-sm font-semibold text-white whitespace-nowrap">{{ almanac.words.remove }}</text>
+            </box>
+            <nav-button v-else-if="!almanac.printing" icon="delete" :aria-label="almanac.words.remove" color="$muted" @click="almanac.family.remove(i)" />
+        </row>
+    </col>
+</template>

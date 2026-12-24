@@ -1,0 +1,26 @@
+<!-- A line to type in, with a hint while it is empty. -->
+<rscript>
+import "../theme.rui";
+
+#[derive(ruvi::Props)]
+pub struct Props {
+    pub model: String,
+    pub hint: String,
+}
+
+#[derive(ruvi::Emits)]
+pub enum Emits {
+    Changed,
+    Entered,
+}
+</rscript>
+
+<template>
+    <box v-model="model" class="h-11 px-3.5 rounded-lg justify-center border border-line bg-surface-2" :aria-label="hint"
+         @change="$emit('changed')" @submit="$emit('entered')">
+        <box class="flex-row items-center">
+            <text class="text-sm text-text whitespace-nowrap">{{ model }}</text>
+            <text v-if="model == ''" class="text-sm text-faint whitespace-nowrap">{{ hint }}</text>
+        </box>
+    </box>
+</template>
