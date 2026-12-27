@@ -14,34 +14,40 @@ Made with [ruvi](https://github.com/prolaxu/ruvi) (the window) and
 - **Now:** the choghadiya, tithi and Rahu Kaal of this moment, and how long is left.
 - **The day:** tithi, nakshatra, yoga and karana with their ends, the rising and
   setting of the Sun and Moon, Brahma and Abhijit Muhurta, Rahu Kaal, Yamaganda,
-  Gulika, and the choghadiya of day and night.
-- **The month:** the tithi of every day, with festivals, Ekadashis and Sankrantis.
-- **The year:** all festivals and fasts, with a search in your language or English.
+  Gulika, Bhadra, and the choghadiya of day and night.
+- **Fasts and pujas:** when to break an Ekadashi fast (parana), moonrise on Sankashti
+  Chaturthi, and the hours for Pradosh, Diwali, Shivaratri, Janmashtami, Ganesh
+  Chaturthi, Raksha Bandhan, Holika Dahan and others, on their day.
+- **The month:** the tithi of every day and when it ends, also one that begins and ends
+  between two sunrises, the shape of the Moon, with festivals, Ekadashis and Sankrantis.
+- **The year:** the next festival with the days until then, and all festivals and fasts,
+  the coming months first, by kind or with a search in your language or English.
 - **Grahan:** the eclipses of the Sun and Moon as your place sees them, with their
   times and sutak, on the day, in the month and the year, in the calendar file and as
   a reminder an hour before sutak. The app says so when one can't be seen.
 - **Muhurat:** good days for a wedding, griha pravesh, a new vehicle or property,
   three months at a time.
-- **Family:** birthdays, anniversaries and shraddha by tithi, and the day of each
-  this year.
+- **A click on any day,** in the month, the year, the good days or the coming festivals,
+  shows it in short: the five limbs, what is kept, and the Sun and Rahu Kaal.
 - **Degrees:** where each graha is now, at sunrise, sunset or any time you type, as
-  degree, rashi, minutes and seconds, with nakshatra and pada; every hour from sunrise
-  to sunset; an ephemeris of the whole month, with the times at which they enter a new
-  rashi; or a half month as in printed panchangs, by tithi, in rashi, ansha, kala and
-  vikala at sunrise.
-- **Reminders** (Linux): on the evening before a festival, fast or family date, and
-  before Rahu Kaal. Off until you turn them on in the settings.
-- **Save or print** a page as a picture or a PDF, and the festivals of a year or ten
-  years of family dates as a calendar file for Google Calendar, Outlook or a phone.
+  degree, rashi, minutes and seconds, with nakshatra and pada, the kundali of that
+  moment and when each lagna begins; a table of the whole month, with the times at
+  which they enter a new rashi; and the panchang of half a month in one table, as in
+  the printed ones.
+- **Reminders** (Linux): on the evening before a festival or fast, and before
+  Rahu Kaal. Off until you turn them on in the settings.
+- **Save or print** a page as a picture or a PDF, and the festivals of a year
+  as a calendar file for Google Calendar, Outlook or a phone.
 - **Any place:** pick a country, then its city or village, or type a latitude and
   longitude. The search knows the scripts of India, old names like Benares, and
   most typing mistakes.
 - **14 languages:** English, Hindi, Sanskrit, Marathi, Gujarati, Bengali, Assamese,
   Odia, Punjabi, Tamil, Telugu, Kannada, Malayalam and Nepali.
   Numbers are in the digits of the language, or in 123 if you like.
-- 12 or 24 hours, months that end at the full or the new moon.
+- 12 or 24 hours, months that end at the full or the new moon, light or dark colors.
 
-Keys: left and right move a day, month or year, `T` today, `D` day, `M` month.
+Keys: left and right move a day, month or year, `T` today, `D` day, `M` month,
+`G` to go to any date.
 
 ## Download
 
@@ -79,12 +85,14 @@ them.
 - Families and temples differ on some dates (Smarta or Vaishnava Ekadashi, for
   one). Ask your own tradition when it matters.
 - Years 1900 to 2100.
+- An Ekadashi fast is broken on the next day, after the first quarter of Dwadashi (Hari
+  Vasara) and before Dwadashi ends: in the first fifth of the day, or else after its
+  middle one. Lakshmi Puja is at dusk (Pradosh) while Vrishabha rises and Amavasya
+  lasts. Rakhi is tied, and Holika lit, once Bhadra is over. Where the Sun doesn't rise
+  or set that day, no such times are shown.
 - Muhurat checks what is the same for everyone: nakshatra, tithi, weekday, yoga,
   karana, the lunar and solar month, Chaturmas, and Jupiter and Venus near the Sun.
   The lagna and the horoscopes of the people are for a priest.
-- A birthday by tithi is on the day whose sunrise has the tithi, a shraddha on the
-  day whose afternoon has it. What happened in an adhika month is kept in the
-  usual one.
 - An eclipse is kept only where it can be seen, while the Sun or Moon is up. Those of
   the Moon in the outer shadow only are left out. Day and night have four praharas
   each: sutak begins four before the one in which an eclipse of the Sun is first seen,
@@ -100,7 +108,7 @@ A small process without a window, `nitya-panchang --remind`, shows them, so that
 also come while the app is closed. Turning them on starts it, now and with the
 desktop (`~/.config/autostart/nitya-panchang-reminders.desktop`); turning both off
 ends it within a minute and removes that file. It needs `notify-send`.
-The family is in `people.txt` beside `settings.txt`, in `~/.config/nitya-panchang`;
+The settings are in `~/.config/nitya-panchang/settings.txt`;
 nothing leaves the computer.
 
 ## Languages
@@ -122,7 +130,8 @@ while you choose a place.
 ## Tests
 
 `cargo test` compares with drikpanchang.com (two whole days, in New Delhi and New
-York, and 88 festival dates of 2026 and 2027) and with a published panchang over
+York, 88 festival dates of 2026 and 2027, and 25 fast and puja times), with the lagnas of a
+printed patro of Kathmandu, and with a published panchang over
 2021 to 2034, checks the muhurat rules against its dates of 2026 and 2027, checks
 every language and place, and drives the window. `SHOTS=folder` also saves
 screenshots; with it, take a few languages at a time: `LANGS=hi,ta`.
@@ -134,9 +143,10 @@ screenshots; with it, take a few languages at a time: `LANGS=hi,ta`.
 | `src/astro.rs` | Angles of the Sun and Moon, and when they cross a boundary |
 | `src/panchang.rs` | A day's panchang, and the rules for festivals |
 | `src/eclipse.rs` | Eclipses, what a place sees of them, and sutak |
+| `src/puja.rs` | When fasts are broken and pujas held |
 | `src/names.rs` | When each festival is, and which name belongs to what |
 | `src/muhurta.rs` | The rules for good days |
-| `src/people.rs` | Family dates by tithi |
+| `src/typed.rs` | Dates and times as people type them |
 | `src/lang.rs`, `lang/` | The languages |
 | `src/voice.rs` | Dates, times and names in words, as the user chose |
 | `src/share.rs`, `src/remind.rs` | Pictures, PDFs and calendar files; reminders |

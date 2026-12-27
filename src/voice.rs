@@ -5,6 +5,7 @@ use crate::astro::Span;
 use crate::lang::Lang;
 use crate::names;
 use crate::panchang::{Day, Kept, Month, Site, Slot};
+use crate::puja::Puja;
 use crate::settings::Settings;
 use jiff::civil::Date;
 use std::sync::Arc;
@@ -84,6 +85,16 @@ impl Voice {
     /// The same, with the weekday of what isn't on `date`.
     pub fn slot_on(&self, s: Slot, date: Date) -> String {
         format!("{} – {}", self.clock_on(s.start, date), self.clock_on(s.end, date))
+    }
+
+    /// The same, with the weekday once if all of it is on another day.
+    pub fn slot_of(&self, s: Slot, date: Date) -> String {
+        let on = |t: f64| self.site.local(t + 30.0).date();
+        if on(s.start) != date && on(s.start) == on(s.end) {
+            format!("{} {}", self.short_weekday(on(s.start)), self.slot(s))
+        } else {
+            self.slot_on(s, date)
+        }
     }
 
     pub fn length(&self, seconds: f64) -> String {
@@ -174,6 +185,11 @@ impl Voice {
             Kept::Eclipse(e) => self.name("grahan", usize::from(e.moon)).into(),
             Kept::Sankranti(n) => format!("{} {}", self.sign(n), kind(3)),
         }
+    }
+
+    /// Saphala Ekadashi: break the fast
+    pub fn puja(&self, p: &Puja) -> String {
+        format!("{}{} {}", self.kept(p.of), self.colon(), self.name("puja", p.act as usize))
     }
 
     /// Partial Chandra Grahan, as seen from the place.

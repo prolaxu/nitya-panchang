@@ -2,8 +2,9 @@
      and bad times, and what is coming. -->
 <rscript>
 import "../theme.rui";
+import { tooltip } from "ruvi:kit";
 import "../stores/almanac.rs";
-import { nav-button, choghadiya-row, fact } from "../components";
+import { nav-button, choghadiya-row, fact, now-card } from "../components";
 </rscript>
 
 <template>
@@ -12,7 +13,12 @@ import { nav-button, choghadiya-row, fact } from "../components";
             <col class="p-5 gap-1 rounded-2xl bg-night">
                 <row class="justify-between items-center">
                     <nav-button v-if="!almanac.printing" icon="chevron_left" color="$moonlight" aria-label="Previous day" @click="almanac.step(-1)" />
-                    <text class="text-sm font-semibold text-moonlight text-center">{{ almanac.month_year }}</text>
+                    <text v-if="almanac.printing" class="text-sm font-semibold text-moonlight text-center">{{ almanac.month_year }}</text>
+                    <row v-else class="tap w-fit h-10 px-3 gap-2 hover:bg-[#8088a033]" :aria-description="almanac.words.go_to_date" @click="almanac.choose_date">
+                        <text class="text-sm font-semibold text-moonlight whitespace-nowrap">{{ almanac.month_year }}</text>
+                        <icon name="expand_more" class="text-sm text-moonlight" />
+                        <tooltip :text="almanac.words.go_to_date + '  ·  G'" :above="false" delay="500" />
+                    </row>
                     <nav-button v-if="!almanac.printing" icon="chevron_right" color="$moonlight" aria-label="Next day" @click="almanac.step(1)" />
                 </row>
                 <row class="justify-between items-center">
@@ -33,6 +39,17 @@ import { nav-button, choghadiya-row, fact } from "../components";
                 </box>
             </col>
 
+            <!-- In a narrow window what holds now comes before what is to come. -->
+            <now-card v-if="almanac.is_today && !almanac.printing" class="md:hidden" />
+
+            <col v-if="almanac.pujas.len > 0" class="panel">
+                <text class="title">{{ almanac.words.pujas }}</text>
+                <col v-for="p in almanac.pujas" class="gap-0">
+                    <text class="text-[13]" :color="p.now ? $good : $muted">{{ p.name }}</text>
+                    <text class="text-[15] font-semibold" :color="p.now ? $good : $text">{{ p.time }}</text>
+                </col>
+            </col>
+
             <col class="panel">
                 <text class="title">{{ almanac.words.coming }}</text>
                 <col class="gap-0">
@@ -48,14 +65,7 @@ import { nav-button, choghadiya-row, fact } from "../components";
         </col>
 
         <col class="gap-4">
-            <row v-if="almanac.is_today && !almanac.printing" class="px-5 py-4 gap-4 items-center rounded-2xl"
-                 :bg="almanac.now_worth > 0 ? $good : almanac.now_worth < 0 ? $avoid : $accent">
-                <col class="gap-0.5">
-                    <text class="text-lg font-bold text-white">{{ almanac.now_name }}</text>
-                    <text class="text-[13] text-white">{{ almanac.now_note }}</text>
-                </col>
-                <box class="w-fit"><text class="text-2xl font-bold text-white whitespace-nowrap">{{ almanac.now_time }}</text></box>
-            </row>
+            <now-card v-if="almanac.is_today && !almanac.printing" class="hidden md:flex" />
 
             <col v-if="almanac.eclipse != ''" class="panel">
                 <text class="title">{{ almanac.eclipse }}</text>

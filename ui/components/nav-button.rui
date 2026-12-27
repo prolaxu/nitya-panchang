@@ -1,17 +1,21 @@
-<!-- A button with only an icon. -->
+<!-- A button with only an icon. `tip` says what it does under the pointer. -->
 <rscript>
 import "../theme.rui";
+import { tooltip } from "ruvi:kit";
 
 #[derive(ruvi::Props)]
 pub struct Props {
     pub icon: String,
     #[ruvi(default = "$text")]
     pub color: ruvi::Color,
+    #[ruvi(default = "")]
+    pub tip: String,
 }
 </rscript>
 
 <template>
     <box class="tap w-10 h-10 hover:bg-[#8088a033]">
         <icon :name="icon" class="text-sm" :color="color" />
+        <tooltip v-if="tip != ''" :text="tip" :above="false" align="right" delay="500" />
     </box>
 </template>

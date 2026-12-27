@@ -1,0 +1,16 @@
+<!-- What holds at this moment, and how long it lasts. -->
+<rscript>
+import "../theme.rui";
+import "../stores/almanac.rs";
+</rscript>
+
+<template>
+    <row class="px-5 py-4 gap-4 items-center rounded-2xl"
+         :bg="almanac.now_worth > 0 ? $good-fill : almanac.now_worth < 0 ? $avoid-fill : $plain-fill">
+        <col class="gap-0.5">
+            <text class="text-lg font-bold text-white">{{ almanac.now_name }}</text>
+            <text class="text-[13] text-white">{{ almanac.now_note }}</text>
+        </col>
+        <box class="w-fit"><text class="text-2xl font-bold text-white whitespace-nowrap">{{ almanac.now_time }}</text></box>
+    </row>
+</template>

@@ -94,6 +94,12 @@ impl Muhurat {
         self.days.get(index).map(|d| d.on)
     }
 
+    /// The purpose and its hours on a day of the list.
+    pub fn about(&self, index: usize) -> (String, String) {
+        let purpose = self.purposes.iter().find(|p| p.chosen).map(|p| p.name.clone());
+        (purpose.unwrap_or_default(), self.days.get(index).map(|d| d.time.clone()).unwrap_or_default())
+    }
+
     /// Where it opens next.
     pub fn go_to(&mut self, from: Date) {
         self.from = from;

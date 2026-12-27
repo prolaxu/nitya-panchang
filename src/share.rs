@@ -157,7 +157,9 @@ pub fn save_page(program: &Path, view: &str, pdf: bool, file: &Path) -> Result<(
     let drawn = std::env::temp_dir().join(format!("nitya-panchang-{}.png", std::process::id()));
     // Now and then a graphics driver fails at so large a picture, or hangs, so
     // it is tried again, at last in a smaller size and with more time.
-    let tries = [("2", 10), ("2", 10), ("1", 30)];
+    // None takes pictures higher than 8192, so the long year is less fine.
+    let fine = if view.starts_with("year") { "1.5" } else { "2" };
+    let tries = [(fine, 10), (fine, 10), ("1", 30)];
     let done = tries.into_iter().any(|(scale, seconds)| {
         let _ = std::fs::remove_file(&drawn);
         draw(program, view, scale, Duration::from_secs(seconds), &drawn).unwrap_or(false)
@@ -174,12 +176,17 @@ pub fn save_page(program: &Path, view: &str, pdf: bool, file: &Path) -> Result<(
 
 /// Whether it was drawn in time.
 fn draw(program: &Path, view: &str, scale: &str, limit: Duration, to: &Path) -> Result<bool, Error> {
+    // Taller than any page; what stays empty is cut off. A year takes three
+    // columns, and the tables of degrees need the width.
+    let size = match view.split(' ').next() {
+        Some("year") => "1060x5400",
+        Some("degrees") => "1060x3900",
+        _ => "860x3900",
+    };
     let mut child = Command::new(program)
         .env("RUVI_SNAPSHOT", to)
         .env("RUVI_SNAPSHOT_SCALE", scale)
-        // Taller than any page; what stays empty is cut off. A year takes
-        // three columns.
-        .env("RUVI_WINDOW_SIZE", if view.starts_with("year") { "1040x3900" } else { "860x3900" })
+        .env("RUVI_WINDOW_SIZE", size)
         .env(VIEW, view)
         .stdin(Stdio::null())
         .spawn()?;

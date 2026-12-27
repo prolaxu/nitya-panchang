@@ -324,3 +324,72 @@ pub fn while_up(moon: bool, start: f64, end: f64, lat: f64, lon: f64) -> Option<
     let next = |rise: bool| rise_set(moon, rise, lat, lon, start).filter(|t| *t < end);
     if up { Some((start, next(false).unwrap_or(end))) } else { Some((next(true)?, end)) }
 }
+
+/// The sidereal lagna, the point of the zodiac that rises in the east at `t`.
+/// None near the poles, where it doesn't go round steadily.
+pub fn lagna(lat: f64, lon: f64, t: f64) -> Option<f64> {
+    if lat.abs() > 60.0 {
+        return None;
+    }
+    let place = astroeph::Place::new(lat, lon, 0.0).ok()?;
+    let houses = engine().houses_at(&place, time(t), astroeph::HouseSystem::WholeSign, SIDEREAL).ok()?;
+    Some(houses.angles.ascendant_deg)
+}
+
+/// When each of the twelve signs next begins to rise after `from`: the stars
+/// take four minutes less than a day to go round, so each does within one.
+pub fn lagna_starts(lat: f64, lon: f64, from: f64) -> Option<[f64; 12]> {
+    const STEP: f64 = 900.0;
+    let mut starts = [f64::NAN; 12];
+    let (mut a, mut there) = (from, lagna(lat, lon, from)?);
+    while starts.iter().any(|s| s.is_nan()) && a < from + DAY + STEP {
+        let (b, then) = (a + STEP, lagna(lat, lon, a + STEP)?);
+        let old = (there / 30.0) as usize % 12;
+        let signs = ((then / 30.0) as usize + 12 - old) % 12;
+        // More than one in a quarter of an hour, far in the north.
+        for sign in (1..=signs).map(|n| (old + n) % 12).filter(|_| signs < 6) {
+            let target = sign as f64 * 30.0;
+            let (mut low, mut high) = (a, b);
+            while high - low > 1.0 {
+                let middle = (low + high) / 2.0;
+                let past = (lagna(lat, lon, middle)? - target + 180.0).rem_euclid(360.0) - 180.0;
+                if past < 0.0 { low = middle } else { high = middle }
+            }
+            if starts[sign].is_nan() {
+                starts[sign] = high;
+            }
+        }
+        (a, there) = (b, then);
+    }
+    starts.iter().all(|s| !s.is_nan()).then_some(starts)
+}
+
+/// When the sidereal lagna, the point of the zodiac that rises in the east,
+/// next is at `target` degrees after `from`. None near the poles, where it
+/// doesn't go round steadily.
+pub fn lagna_reaches(target: f64, lat: f64, lon: f64, from: f64) -> Option<f64> {
+    if lat.abs() > 60.0 {
+        return None;
+    }
+    let place = astroeph::Place::new(lat, lon, 0.0).ok()?;
+    // How far it still has to go, or how far it is past it, as a minus.
+    let past = |t: f64| -> Option<f64> {
+        let houses = engine().houses_at(&place, time(t), astroeph::HouseSystem::WholeSign, SIDEREAL).ok()?;
+        Some((houses.angles.ascendant_deg - target + 180.0).rem_euclid(360.0) - 180.0)
+    };
+    const STEP: f64 = 900.0;
+    let mut start = from;
+    while start < from + DAY {
+        let (a, b) = (past(start)?, past(start + STEP)?);
+        if a < 0.0 && b >= 0.0 && b - a < 90.0 {
+            let (mut low, mut high) = (start, start + STEP);
+            while high - low > 1.0 {
+                let middle = (low + high) / 2.0;
+                if past(middle)? < 0.0 { low = middle } else { high = middle }
+            }
+            return Some(high);
+        }
+        start += STEP;
+    }
+    None
+}

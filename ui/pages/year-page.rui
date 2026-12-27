@@ -1,9 +1,11 @@
-<!-- The festivals and fasts of a year. A click opens the day. -->
+<!-- The festivals and fasts of a year: the next festival, a choice of kinds,
+     and a tile for each day, the coming months first. A click shows the day
+     in short. -->
 <rscript>
 import "../theme.rui";
 import "../stores/almanac.rs";
 import "../stores/year.rs";
-import { nav-button, text-box } from "../components";
+import { nav-button, text-box, chip } from "../components";
 </rscript>
 
 <template>
@@ -18,30 +20,54 @@ import { nav-button, text-box } from "../components";
                 <text-box v-model="almanac.year.search" :hint="almanac.words.find_festival" @changed="almanac.year.find" />
             </box>
         </row>
-        <text v-if="almanac.year.months.len == 0 && almanac.year.eclipses.len == 0" class="text-sm text-muted">{{ almanac.words.nothing_found }}</text>
-        <row class="gap-4 flex-wrap items-start">
-            <col v-if="almanac.year.eclipses.len > 0" class="panel md:w-[324]">
-                <text class="title">{{ almanac.words.eclipses }}</text>
-                <col class="gap-0">
-                    <col v-for="(e, i) in almanac.year.eclipses" class="py-1.5 gap-0 rounded-lg hover:bg-surface-2" @click="almanac.pick_eclipse(i)">
-                        <text class="text-xs text-muted">{{ e.date }}</text>
-                        <text class="text-sm font-semibold" :color="e.time == '' ? $muted : $avoid">{{ e.name }}</text>
-                        <text class="text-xs text-text">{{ e.time == '' ? almanac.words.not_seen : e.time }}</text>
-                        <text v-if="e.sutak != ''" class="text-xs text-muted">{{ e.sutak }}</text>
-                    </col>
-                </col>
-            </col>
-            <col v-for="(m, mi) in almanac.year.months" class="panel md:w-[324]">
-                <text class="title">{{ m.name }}</text>
-                <col class="gap-0">
-                    <row v-for="(d, di) in m.days" class="py-1.5 gap-2 items-center rounded-lg hover:bg-surface-2" :opacity="d.past && !almanac.printing ? 0.6 : 1"
-                         @click="almanac.pick_year(mi, di)">
-                        <box class="w-7"><text class="text-[15] font-bold text-text">{{ d.day }}</text></box>
-                        <box class="w-[50]"><text class="text-xs text-muted whitespace-nowrap">{{ d.weekday }}</text></box>
-                        <box><text class="text-sm font-semibold" :color="d.major ? $avoid : $text">{{ d.name }}</text></box>
-                    </row>
-                </col>
-            </col>
+        <row v-if="!almanac.printing" role="radiogroup" :aria-label="almanac.words.year" class="gap-2 flex-wrap">
+            <chip v-for="(k, i) in almanac.year.sorts" :label="k.name" :chosen="k.chosen" @click="almanac.year.pick_sort(i)" />
         </row>
+
+        <row v-if="almanac.year.next_name != ''" class="px-5 py-4 gap-4 items-center rounded-2xl bg-night transition-160 press:scale-99" @click="almanac.pick_next">
+            <box class="w-14 h-14 overflow-hidden rounded-full">
+                <img src="../assets/moon.png" width="1680" height="56" :left="almanac.year.next_phase * -56" top="0" alt="" />
+            </box>
+            <col class="gap-0.5">
+                <text class="text-xl font-bold text-moonlight">{{ almanac.year.next_name }}</text>
+                <text class="text-[13] text-dim">{{ almanac.year.next_date }}</text>
+            </col>
+            <box class="w-fit"><text class="text-2xl font-bold text-marigold whitespace-nowrap">{{ almanac.year.next_left }}</text></box>
+        </row>
+
+        <text v-if="almanac.year.months.len == 0 && almanac.year.eclipses.len == 0" class="text-sm text-muted">{{ almanac.words.nothing_found }}</text>
+
+        <col v-for="(m, mi) in almanac.year.months" class="gap-4">
+            <text v-if="m.earlier" class="text-lg font-bold text-muted">{{ almanac.words.earlier }}</text>
+            <col class="panel">
+                <text class="title">{{ m.name }}</text>
+                <box class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+                    <row v-for="(d, di) in m.days" class="p-2 gap-3 items-center rounded-xl transition-160 hover:bg-line" :opacity="d.past && !almanac.printing ? 0.7 : 1"
+                         :bg="d.major ? $avoid-bg : $surface-2" :border="d.today ? '2 ' + $marigold : '2 ' + transparent" @click="almanac.pick_year(mi, di)">
+                        <col class="w-11 py-1 gap-0 items-center rounded-lg bg-surface">
+                            <text class="text-lg font-bold" :color="d.major ? $avoid : d.ekadashi ? $accent : $text">{{ d.day }}</text>
+                            <text class="text-xs text-muted whitespace-nowrap">{{ d.weekday }}</text>
+                        </col>
+                        <col class="gap-0">
+                            <text class="text-sm font-semibold" :color="d.major ? $avoid : d.ekadashi ? $accent : $text">{{ d.name }}</text>
+                            <text v-if="d.also != ''" class="text-xs text-text">{{ d.also }}</text>
+                            <text v-if="d.left != '' && !almanac.printing" class="text-xs text-muted">{{ d.left }}</text>
+                        </col>
+                    </row>
+                </box>
+            </col>
+        </col>
+
+        <col v-if="almanac.year.eclipses.len > 0" class="panel">
+            <text class="title">{{ almanac.words.eclipses }}</text>
+            <box class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                <col v-for="(e, i) in almanac.year.eclipses" class="px-3 py-2 gap-0 rounded-xl transition-160 hover:bg-line" :bg="e.time == '' ? $surface-2 : $avoid-bg" @click="almanac.pick_eclipse(i)">
+                    <text class="text-xs text-text">{{ e.date }}</text>
+                    <text class="text-sm font-semibold" :color="e.time == '' ? $muted : $avoid">{{ e.name }}</text>
+                    <text class="text-xs text-text">{{ e.time == '' ? almanac.words.not_seen : e.time }}</text>
+                    <text v-if="e.sutak != ''" class="text-xs text-text">{{ e.sutak }}</text>
+                </col>
+            </box>
+        </col>
     </col>
 </template>

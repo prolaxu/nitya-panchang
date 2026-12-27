@@ -1,17 +1,19 @@
 //! Everything the window shows: the day that is open, what holds right now,
 //! the month, and the settings.
 
-use super::{Degrees, Family, Mode, Muhurat, Year, ten_years};
+use super::{Degrees, Mode, Muhurat, Year};
 use crate::astro::{DAY, Limb, Span};
 use crate::eclipse::{Eclipse, eclipses};
 use crate::lang::{self, Lang, plain};
 use crate::names;
 use crate::panchang::{Choghadiya, Day, Kept, MAX_YEAR, MIN_YEAR, Slot, kept};
 use crate::places::{Atlas, Place};
+use crate::puja::{bhadra, pujas};
 use crate::settings::{self, Settings};
 use crate::voice::Voice;
-use crate::{remind, share};
+use crate::{remind, share, typed};
 use jiff::civil::Date;
+use ruvi::theme::{self, Mode as Look};
 use std::path::PathBuf;
 
 /// How far ahead to look for festivals.
@@ -45,6 +47,14 @@ pub struct Timing {
     pub now: bool,
 }
 
+/// When something is done for a fast or festival.
+#[derive(ruvi::Item)]
+pub struct PujaRow {
+    pub name: String,
+    pub time: String,
+    pub now: bool,
+}
+
 #[derive(ruvi::Item)]
 pub struct Piece {
     pub name: String,
@@ -61,7 +71,7 @@ pub struct Tab {
 }
 
 /// The pages, in the order of the tabs.
-const PAGES: [&str; 6] = ["day", "month", "year", "muhurat", "family", "degrees"];
+const PAGES: [&str; 5] = ["day", "month", "year", "muhurat", "degrees"];
 
 /// Ways to save a page.
 #[derive(Clone, Copy, PartialEq, Default)]
@@ -91,7 +101,17 @@ pub struct Week {
 pub struct Cell {
     /// Empty before the 1st and after the last.
     pub day: String,
+    /// That of the sunrise, and when it ends.
     pub tithi: String,
+    pub until: String,
+    /// One that begins and ends before the next sunrise, so that no day has
+    /// its name; empty if there is none.
+    pub skipped: String,
+    /// Ekadashi, Purnima or Amavasya.
+    pub special: bool,
+    /// The Moon's picture, 0 to 29.
+    pub phase: u32,
+    pub weekday: String,
     pub note: String,
     pub major: bool,
     pub today: bool,
@@ -129,6 +149,51 @@ pub struct Language {
     code: &'static str,
 }
 
+/// A festival or fast of a day.
+#[derive(ruvi::Item)]
+pub struct KeptRow {
+    pub name: String,
+    pub major: bool,
+}
+
+/// A day in short, for the dialog that a click on one opens, on any page.
+#[derive(ruvi::Store)]
+pub struct Glance {
+    pub open: bool,
+    pub date: String,
+    pub lunar: String,
+    pub phase: u32,
+    /// All five limbs: also the vara, which the day's page has as its weekday.
+    #[ruvi(max = 5)]
+    pub limbs: Vec<LimbRow>,
+    /// What it is good for and when, if a good day was clicked.
+    pub good: String,
+    pub good_time: String,
+    /// An eclipse that touches the day, with its times if it can be seen.
+    pub eclipse: String,
+    pub eclipse_time: String,
+    pub sutak: String,
+    #[ruvi(max = 6)]
+    pub kept: Vec<KeptRow>,
+    #[ruvi(max = 6)]
+    pub pujas: Vec<PujaRow>,
+    pub sunrise: String,
+    pub sunset: String,
+    pub rahu_name: String,
+    pub rahu: String,
+    on: Date,
+}
+
+/// Dark, light, or as the system is.
+#[derive(ruvi::Item)]
+pub struct LookChoice {
+    pub name: String,
+    pub chosen: bool,
+}
+
+/// In the order of the list `looks` in `lang/`.
+const LOOKS: [Look; 3] = [Look::Auto, Look::Light, Look::Dark];
+
 /// The fixed words of the window, in the chosen language.
 #[derive(ruvi::Store)]
 pub struct Words {
@@ -164,7 +229,6 @@ pub struct Words {
     pub done: String,
     pub year: String,
     pub muhurat: String,
-    pub family: String,
     pub reminders: String,
     pub remind_fasts: String,
     pub remind_rahu: String,
@@ -181,24 +245,20 @@ pub struct Words {
     pub no_good_days: String,
     pub closed: String,
     pub ask_priest: String,
-    pub add_person: String,
-    pub person_name: String,
     pub event_date: String,
-    pub event_time: String,
-    pub place: String,
-    pub bad_person: String,
-    pub save: String,
-    pub remove: String,
-    pub no_people: String,
     pub eclipses: String,
     pub not_seen: String,
     pub degrees: String,
     pub new_rashi: String,
     pub retrograde: String,
     pub now: String,
-    pub hourly: String,
-    pub book: String,
-    pub book_note: String,
+    pub pujas: String,
+    pub go_to_date: String,
+    pub look: String,
+    pub whole_day: String,
+    pub earlier: String,
+    pub lagna_times: String,
+    pub kundali: String,
 }
 
 /// The same time on both clocks.
@@ -216,7 +276,6 @@ pub struct Almanac {
     pub tabs: Vec<Tab>,
     pub year: Year,
     pub muhurat: Muhurat,
-    pub family: Family,
     pub degrees: Degrees,
 
     /// Drawn for a picture or a PDF: without the buttons.
@@ -239,6 +298,17 @@ pub struct Almanac {
     pub longitude: String,
     pub bad_point: bool,
 
+    pub glance: Glance,
+    /// The dialog to go to any day: what is typed, and a month to pick from.
+    pub dating: bool,
+    pub typed_date: String,
+    pub bad_date: bool,
+    pub dates_title: String,
+    #[ruvi(max = 6)]
+    pub dates: Vec<Week>,
+
+    #[ruvi(max = 3)]
+    pub looks: Vec<LookChoice>,
     pub words: Words,
     #[ruvi(max = 14)]
     pub languages: Vec<Language>,
@@ -279,8 +349,11 @@ pub struct Almanac {
     pub signs: String,
     #[ruvi(max = 5)]
     pub limbs: Vec<LimbRow>,
-    #[ruvi(max = 5)]
+    #[ruvi(max = 6)]
     pub timings: Vec<Timing>,
+    /// When the day's fasts are broken and its pujas held.
+    #[ruvi(max = 6)]
+    pub pujas: Vec<PujaRow>,
     /// The eclipse of the day, or whose sutak touches it; empty if there is
     /// none. It has no times if it can't be seen.
     pub eclipse: String,
@@ -301,8 +374,6 @@ pub struct Almanac {
     voice: Voice,
     /// Only while a place is being chosen.
     atlas: Option<Atlas>,
-    /// The place is for the form of the family page.
-    for_family: bool,
     file: Option<PathBuf>,
     form: Form,
     #[ruvi(skip)]
@@ -311,6 +382,10 @@ pub struct Almanac {
     work: ruvi::Background<Result<String, String>>,
     shown: Date,
     grid: Date,
+    /// The month in the dialog to go to a day.
+    dates_of: Date,
+    held: Vec<(String, Slot, bool)>,
+    bhadra: Option<Slot>,
     day: Option<Day>,
     /// Of the day that is shown, and of today.
     shadow: Option<Eclipse>,
@@ -329,7 +404,6 @@ impl Almanac {
     pub fn init(&mut self) {
         self.file = settings::file();
         let chosen = self.file.as_deref().map(Settings::load).unwrap_or_default();
-        self.family.load(self.file.as_deref().map(remind::people_file));
         self.apply(Voice::new(chosen, None));
         self.today();
     }
@@ -337,7 +411,6 @@ impl Almanac {
     /// Settings and a moment of a test's own; nothing is saved.
     pub fn hold(&mut self, settings: Settings, at: f64) {
         self.file = None;
-        self.family.load(None);
         self.apply(Voice::new(settings, Some(at)));
         self.today();
     }
@@ -375,6 +448,7 @@ impl Almanac {
 
     /// Opens a page at the day that is shown.
     pub fn open(&mut self, tab: usize) {
+        self.glance.open = false;
         self.page = PAGES.get(tab).copied().unwrap_or("day").into();
         self.grid = self.shown;
         self.year.go_to(self.shown.year());
@@ -394,7 +468,6 @@ impl Almanac {
                 let (from, purpose) = self.muhurat.state();
                 self.muhurat.open(&self.voice, from, purpose);
             }
-            "family" => self.family.open(&self.voice),
             "degrees" => self.degrees.open(&self.voice),
             _ => {}
         }
@@ -402,25 +475,33 @@ impl Almanac {
 
     pub fn pick_year(&mut self, month: usize, day: usize) {
         if let Some(date) = self.year.date(month, day) {
-            self.see(date);
+            self.glance_at(date);
+        }
+    }
+
+    /// A day of the half month's table.
+    pub fn pick_patro(&mut self, index: usize) {
+        if let Some(date) = self.degrees.date(index) {
+            self.glance_at(date);
+        }
+    }
+
+    pub fn pick_next(&mut self) {
+        if let Some(date) = self.year.next() {
+            self.glance_at(date);
         }
     }
 
     pub fn pick_eclipse(&mut self, index: usize) {
         if let Some(date) = self.year.eclipse_date(index) {
-            self.see(date);
+            self.glance_at(date);
         }
     }
 
     pub fn pick_good(&mut self, index: usize) {
         if let Some(date) = self.muhurat.date(index) {
-            self.see(date);
-        }
-    }
-
-    pub fn pick_family(&mut self, index: usize) {
-        if let Some(date) = self.family.next(index) {
-            self.see(date);
+            self.glance_at(date);
+            (self.glance.good, self.glance.good_time) = self.muhurat.about(index);
         }
     }
 
@@ -450,30 +531,149 @@ impl Almanac {
             return;
         };
         if let Ok(date) = Date::new(self.grid.year(), self.grid.month(), cell.number) {
-            self.see(date);
+            self.glance_at(date);
         }
+    }
+
+    // A day in short.
+
+    fn glance_at(&mut self, date: Date) {
+        let date = in_range(date);
+        let voice = &self.voice;
+        let day = Day::new(date, &voice.site);
+        let all = kept(date.saturating_sub(jiff::Span::new().days(1)), date, &voice.site);
+        let live = date == voice.today();
+        let first = day.tithi[0].index;
+        let sun = |t: f64| if day.sun.real { voice.clock(t) } else { "—".into() };
+        let mut limbs = limb_rows(&day, voice, live);
+        let vara = Part { name: voice.weekday(date).into(), until: String::new(), now: false, over: false };
+        limbs.insert(1, LimbRow { label: voice.name("limbs", 4).into(), parts: vec![vara] });
+        let shadow = eclipse_of(date, voice);
+        let sutak = |s| format!("{}{} {}", voice.name("grahan_times", 2), voice.colon(), voice.slot_on(s, date));
+        self.glance = Glance {
+            open: true,
+            date: format!("{} {}", voice.digits(date.day()), voice.month_year(date)),
+            lunar: voice.half_month(day.month, first),
+            phase: first,
+            limbs,
+            good: String::new(),
+            good_time: String::new(),
+            eclipse: shadow.map(|e| voice.eclipse(&e)).unwrap_or_default(),
+            eclipse_time: shadow.and_then(|e| e.seen).map(|s| voice.slot_on(s.slot, date)).unwrap_or_default(),
+            sutak: shadow.and_then(|e| e.kept()).map(sutak).unwrap_or_default(),
+            kept: all
+                .iter()
+                .filter(|(on, k)| *on == date && !matches!(k, Kept::Eclipse(_)))
+                .take(6)
+                .map(|(_, k)| KeptRow { name: voice.kept(*k), major: k.is_major() })
+                .collect(),
+            pujas: held(&all, date, voice).iter().take(6).map(|p| puja_row(p, date, voice, live)).collect(),
+            sunrise: sun(day.sun.rise),
+            sunset: sun(day.sun.set),
+            rahu_name: voice.name("timings", 2).into(),
+            rahu: voice.slot(day.rahu),
+            on: date,
+        };
+    }
+
+    /// The day after or before, with its month behind it.
+    pub fn glance_on(&mut self, days: i32) {
+        let date = in_range(self.glance.on.saturating_add(jiff::Span::new().days(days)));
+        if self.page == "month" && date.first_of_month() != self.grid {
+            self.show_month(date);
+        }
+        self.glance_at(date);
+    }
+
+    pub fn close_glance(&mut self) {
+        self.glance.open = false;
+    }
+
+    pub fn open_glance(&mut self) {
+        self.see(self.glance.on);
+    }
+
+    // Going to any day.
+
+    pub fn choose_date(&mut self) {
+        self.typed_date.clear();
+        self.bad_date = false;
+        self.show_dates(self.shown);
+        self.dating = true;
+        ruvi::focus("almanac.typed_date");
+    }
+
+    pub fn close_dates(&mut self) {
+        self.dating = false;
+    }
+
+    pub fn step_dates(&mut self, months: i32) {
+        self.show_dates(self.dates_of.saturating_add(jiff::Span::new().months(months)));
+    }
+
+    /// Follows what is typed as soon as it is a whole date.
+    pub fn read_date(&mut self) {
+        self.bad_date = false;
+        if let Some(date) = typed::date(&plain(&self.typed_date)) {
+            self.show_dates(date);
+        }
+    }
+
+    pub fn go_to_typed(&mut self) {
+        match typed::date(&plain(&self.typed_date)) {
+            Some(date) => self.go_to(date),
+            None => self.bad_date = true,
+        }
+    }
+
+    pub fn pick_date(&mut self, week: usize, day: usize) {
+        let cell = self.dates.get(week).and_then(|w| w.days.get(day));
+        let date = cell.and_then(|c| Date::new(self.dates_of.year(), self.dates_of.month(), c.number).ok());
+        if let Some(date) = date {
+            self.go_to(date);
+        }
+    }
+
+    pub fn go_to_now(&mut self) {
+        self.go_to(self.voice.today());
+    }
+
+    fn go_to(&mut self, date: Date) {
+        self.close_dates();
+        self.see(date);
+    }
+
+    fn show_dates(&mut self, date: Date) {
+        let voice = &self.voice;
+        self.dates_of = in_range(date).first_of_month();
+        let first = self.dates_of;
+        let today = voice.today();
+        let mut cells = vec![Cell::default(); first.weekday().to_sunday_zero_offset() as usize];
+        for n in 1..=first.last_of_month().day() {
+            let on = first.saturating_add(jiff::Span::new().days(n - 1));
+            cells.push(Cell {
+                day: voice.digits(n),
+                today: on == today,
+                open: on == self.shown,
+                sunday: cells.len() % 7 == 0,
+                number: n,
+                ..Cell::default()
+            });
+        }
+        cells.resize(cells.len().next_multiple_of(7), Cell::default());
+        self.dates_title = voice.month_year(first);
+        self.dates = cells.chunks(7).map(|days| Week { days: days.to_vec() }).collect();
     }
 
     pub fn pick_coming(&mut self, index: usize) {
         if let Some(c) = self.coming.get(index) {
-            self.show(c.on);
+            self.glance_at(c.on);
         }
     }
 
     // Settings.
 
     pub fn choose_place(&mut self) {
-        self.for_family = false;
-        self.open_places();
-    }
-
-    /// The place for the form of the family page.
-    pub fn choose_their_place(&mut self) {
-        self.for_family = true;
-        self.open_places();
-    }
-
-    fn open_places(&mut self) {
         let (lat, lon) = (self.voice.set.lat, self.voice.set.lon);
         self.atlas = Atlas::open(lat, lon);
         self.country = self.atlas.as_ref().map(|a| a.country.clone()).unwrap_or_default();
@@ -590,10 +790,6 @@ impl Almanac {
 
     fn move_to(&mut self, place: Place) {
         self.close_places();
-        if self.for_family {
-            self.family.set_place(place);
-            return;
-        }
         let was_today = self.is_today;
         self.edit(|s| (s.place, s.lat, s.lon, s.zone) = (place.name, place.lat, place.lon, place.zone));
         if was_today {
@@ -620,6 +816,12 @@ impl Almanac {
 
     pub fn set_amanta(&mut self, on: bool) {
         self.edit(|s| s.amanta = on);
+    }
+
+    pub fn pick_look(&mut self, index: usize) {
+        if let Some(look) = LOOKS.get(index) {
+            self.edit(|s| s.look = *look);
+        }
     }
 
     pub fn set_digits(&mut self, on: bool) {
@@ -656,6 +858,7 @@ impl Almanac {
         self.remind_fasts = voice.set.remind_fasts;
         self.remind_rahu = voice.set.remind_rahu;
         self.can_remind = remind::POSSIBLE;
+        theme::set(voice.set.look);
         self.voice = voice;
         self.place = self.place_name(&self.voice.set.place);
         self.current = None;
@@ -667,12 +870,13 @@ impl Almanac {
             moonrise moonset good_and_bad choghadiya daytime night choose_place place_hint
             no_place country latitude longitude use_point bad_point settings language clock
             months_end full_moon new_moon done
-            year muhurat family reminders remind_fasts remind_rahu numbers off on
+            year muhurat reminders remind_fasts remind_rahu numbers off on
             find_festival nothing_found share picture pdf calendar calendar_hint
-            no_good_days closed ask_priest add_person person_name event_date event_time
-            place bad_person save remove no_people
-            eclipses not_seen degrees new_rashi retrograde now hourly
-            book book_note);
+            no_good_days closed ask_priest event_date
+            eclipses not_seen degrees new_rashi retrograde now
+            pujas go_to_date look whole_day earlier lagna_times kundali);
+        let look = |(i, l): (usize, &Look)| LookChoice { name: voice.name("looks", i).into(), chosen: *l == voice.set.look };
+        self.looks = LOOKS.iter().enumerate().map(look).collect();
         self.languages = lang::codes()
             .map(|code| Language {
                 name: Lang::new(code).word("name").into(),
@@ -720,15 +924,14 @@ impl Almanac {
                 let (on, _, mode) = self.degrees.state();
                 match mode {
                     Mode::Day => on.strftime("degrees-%Y-%m-%d"),
-                    Mode::Hours => on.strftime("degrees-%Y-%m-%d-hours"),
                     Mode::Month => on.strftime("degrees-%Y-%m"),
-                    Mode::Book => on.strftime("degrees-%Y-%m-%d-book"),
+                    Mode::Book => on.strftime("panchang-%Y-%m-%d"),
                 }
                 .to_string()
             },
             page => page.into(),
         };
-        let what = if form == Form::Calendar && self.page != "family" { self.calendar_year().to_string() } else { what };
+        let what = if form == Form::Calendar { self.calendar_year().to_string() } else { what };
         let (kind, end) = match form {
             Form::Picture => (&self.words.picture, "png"),
             Form::Pdf => (&self.words.pdf, "pdf"),
@@ -772,7 +975,6 @@ impl Almanac {
         // Some dialogs leave out the ending; not over a file they didn't ask about.
         let whole = file.with_extension(end);
         let file = if file.extension().is_none() && !whole.exists() { whole } else { file };
-        let family = (self.page == "family").then(|| self.family.people().to_vec());
         let year = self.calendar_year();
         // The copy of the app that draws the page reads the settings itself.
         let settled = self.file.is_some();
@@ -780,12 +982,8 @@ impl Almanac {
         self.work.run(move || {
             let done = match form {
                 Form::Calendar => {
-                    let (name, days) = match family {
-                        Some(people) => (voice.name("family", 0), ten_years(&voice, &people)),
-                        None => (voice.name("panchang", 0), Year::list(&voice, year)),
-                    };
-                    let name = format!("{name} – {}", voice.set.place);
-                    std::fs::write(&file, share::calendar(&name, &days, voice.now()))
+                    let name = format!("{} – {}", voice.word("panchang"), voice.set.place);
+                    std::fs::write(&file, share::calendar(&name, &Year::list(&voice, year), voice.now()))
                 }
                 _ if !settled => Err(std::io::Error::other("there are no settings to draw it by")),
                 _ => std::env::current_exe().and_then(|app| share::save_page(&app, &view, form == Form::Pdf, &file)),
@@ -805,6 +1003,9 @@ impl Almanac {
     /// Shows what `view` said, as it is to be drawn.
     pub fn print(&mut self, view: &str) {
         self.printing = true;
+        self.year.plain = true;
+        // Paper is white.
+        theme::set(Look::Light);
         let parts: Vec<&str> = view.split(' ').collect();
         let &[page, shown, grid, year, from, purpose, on, at, mode] = parts.as_slice() else {
             return;
@@ -868,11 +1069,15 @@ impl Almanac {
             voice.name("sun_sign", 0),
             voice.sign(day.sun_sign)
         );
+        self.bhadra = bhadra(day.sun.rise, day.next_rise);
         self.day = Some(day);
         self.shadow = eclipse_of(date, &voice);
+        let yesterday = date.saturating_sub(jiff::Span::new().days(1));
+        let last = date.saturating_add(jiff::Span::new().days(AHEAD));
+        let all = kept(yesterday, last, &voice.site);
+        self.held = held(&all, date, &voice);
         self.show_now();
 
-        let last = date.saturating_add(jiff::Span::new().days(AHEAD));
         let coming = |(on, what): (Date, Kept)| Coming {
             name: voice.kept(what),
             date: voice.day_month(on),
@@ -880,7 +1085,7 @@ impl Almanac {
             major: what.is_major(),
             on,
         };
-        self.coming = kept(date, last, &voice.site).into_iter().take(Self::COMING_MAX).map(coming).collect();
+        self.coming = all.into_iter().filter(|(on, _)| *on >= date).take(Self::COMING_MAX).map(coming).collect();
         self.refresh();
     }
 
@@ -892,29 +1097,7 @@ impl Almanac {
         let voice = self.voice.clone();
         let now = voice.now();
         let live = self.is_today;
-        let row = |limb: usize, spans: &[Span], name: &dyn Fn(u32) -> &'static str| LimbRow {
-            label: voice.name("limbs", limb).into(),
-            parts: spans
-                .iter()
-                .take(4)
-                .map(|s| Part {
-                    name: name(s.index).into(),
-                    until: if s.end < day.next_rise {
-                        voice.until(s.end, day.date)
-                    } else {
-                        voice.word("past_sunrise")
-                    },
-                    now: live && s.holds(now),
-                    over: live && s.end <= now,
-                })
-                .collect(),
-        };
-        let limbs = vec![
-            row(0, &day.tithi, &|n| voice.tithi(n)),
-            row(1, &day.nakshatra, &|n| voice.name("nakshatras", n as usize)),
-            row(2, &day.yoga, &|n| voice.name("yogas", n as usize)),
-            row(3, &day.karana, &|n| voice.name("karanas", names::karana(n))),
-        ];
+        let limbs = limb_rows(&day, &voice, live);
         let timing = |(i, slot): (usize, Option<Slot>)| Timing {
             name: voice.name("timings", i).into(),
             time: slot.map_or(voice.word("not_wednesday"), |s| voice.slot(s)),
@@ -922,7 +1105,14 @@ impl Almanac {
             now: live && slot.is_some_and(|s| s.holds(now)),
         };
         let times = [Some(day.brahma), day.abhijit, Some(day.rahu), Some(day.yamaganda), Some(day.gulika)];
-        let timings = times.into_iter().enumerate().map(timing).collect();
+        let mut timings: Vec<Timing> = times.into_iter().enumerate().map(timing).collect();
+        timings.extend(self.bhadra.map(|b| Timing {
+            name: voice.name("karanas", 6).into(),
+            time: voice.slot_on(b, day.date),
+            good: false,
+            now: live && b.holds(now),
+        }));
+        self.pujas = self.held.iter().take(Self::PUJAS_MAX).map(|p| puja_row(p, day.date, &voice, live)).collect();
         self.eclipse = self.shadow.map(|e| voice.eclipse(&e)).unwrap_or_default();
         self.eclipse_times = self.shadow.and_then(|e| e.seen).map_or(Vec::new(), |s| {
             let end = s.slot.end;
@@ -1009,17 +1199,23 @@ impl Almanac {
         let marks = kept(first, last, site);
         let today = voice.today();
         let blank = first.weekday().to_sunday_zero_offset() as usize;
+        let after = |on: Date| site.sun(on.saturating_add(jiff::Span::new().days(1))).rise;
+        let tithis = Limb::Tithi.between(site.sun(first).rise, after(last));
         let mut cells: Vec<Cell> = vec![Cell::default(); blank];
         for n in 1..=last.day() {
             let Ok(on) = Date::new(first.year(), first.month(), n) else {
                 continue;
             };
-            let tithi = Limb::Tithi.at(site.sun(on).rise);
-            // Not the fasts of every month, nor what the tithi already says.
+            let (rise, next_rise) = (site.sun(on).rise, after(on));
+            let Some(span) = tithis.iter().find(|t| t.holds(rise)) else {
+                continue;
+            };
+            let tithi = span.index;
+            let skipped = tithis.iter().find(|t| t.start > rise && t.end <= next_rise);
+            // Not what the tithi already says.
             let told = |k: Kept| match k {
                 Kept::Purnima => tithi == 14,
                 Kept::Amavasya => tithi == 29,
-                Kept::Pradosh | Kept::Sankashti => true,
                 _ => false,
             };
             let marks: Vec<Kept> = marks.iter().filter(|(d, k)| *d == on && !told(*k)).map(|(_, k)| *k).collect();
@@ -1029,6 +1225,13 @@ impl Almanac {
             cells.push(Cell {
                 day: voice.digits(n),
                 tithi: voice.tithi(tithi).into(),
+                until: voice.until(span.end, on),
+                skipped: skipped
+                    .map(|t| format!("{} {}", voice.tithi(t.index), voice.until(t.end, on)))
+                    .unwrap_or_default(),
+                special: matches!(tithi, 10 | 14 | 25 | 29),
+                phase: tithi,
+                weekday: voice.short_weekday(on).into(),
                 note: mark.map(|k| voice.kept(k)).unwrap_or_default(),
                 major: mark.is_some_and(Kept::is_major),
                 today: on == today,
@@ -1043,6 +1246,55 @@ impl Almanac {
         let (a, b) = (Day::new(first, site), Day::new(last, site));
         let (a, b) = (voice.month_of(&a), voice.month_of(&b));
         self.grid_lunar = if a == b { a } else { format!("{a} – {b}") };
+    }
+}
+
+/// What is done on `date`: the pujas of the day, how its fast is broken on
+/// the next one, and how that of the day before is broken now. With whether
+/// it is only a moment.
+fn held(all: &[(Date, Kept)], date: Date, voice: &Voice) -> Vec<(String, Slot, bool)> {
+    let now = |on: Date, k: Kept| on == date || matches!(k, Kept::Ekadashi(_)) && on < date;
+    let found = all.iter().filter(|(on, k)| now(*on, *k)).flat_map(|(on, k)| pujas(*on, *k, &voice.site));
+    let mut rows: Vec<crate::puja::Puja> = Vec::new();
+    for p in found {
+        // Karwa Chauth is a Sankashti too, with the same moonrise.
+        if !rows.iter().any(|r| r.act == p.act && r.start == p.start) {
+            rows.push(p);
+        }
+    }
+    rows.sort_by(|a, b| a.start.total_cmp(&b.start));
+    rows.iter().map(|p| (voice.puja(p), Slot { start: p.start, end: p.end.unwrap_or(p.start) }, p.end.is_none())).collect()
+}
+
+/// Tithi, nakshatra, yoga and karana, with all that each goes through.
+fn limb_rows(day: &Day, voice: &Voice, live: bool) -> Vec<LimbRow> {
+    let now = voice.now();
+    let row = |limb: usize, spans: &[Span], name: &dyn Fn(u32) -> &'static str| LimbRow {
+        label: voice.name("limbs", limb).into(),
+        parts: spans
+            .iter()
+            .take(4)
+            .map(|s| Part {
+                name: name(s.index).into(),
+                until: if s.end < day.next_rise { voice.until(s.end, day.date) } else { voice.word("past_sunrise") },
+                now: live && s.holds(now),
+                over: live && s.end <= now,
+            })
+            .collect(),
+    };
+    vec![
+        row(0, &day.tithi, &|n| voice.tithi(n)),
+        row(1, &day.nakshatra, &|n| voice.name("nakshatras", n as usize)),
+        row(2, &day.yoga, &|n| voice.name("yogas", n as usize)),
+        row(3, &day.karana, &|n| voice.name("karanas", names::karana(n))),
+    ]
+}
+
+fn puja_row((name, slot, moment): &(String, Slot, bool), date: Date, voice: &Voice, live: bool) -> PujaRow {
+    PujaRow {
+        name: name.clone(),
+        time: if *moment { voice.clock_on(slot.start, date) } else { voice.slot_of(*slot, date) },
+        now: live && slot.holds(voice.now()),
     }
 }
 

@@ -2,9 +2,11 @@
 
 mod app;
 mod eclipse;
+mod grahas;
 mod lang;
 mod muhurta;
 mod panchang;
-mod people;
 mod places;
+mod puja;
 mod share;
+mod typed;

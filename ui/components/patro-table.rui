@@ -1,0 +1,36 @@
+<!-- The days of half a month as in the printed panchangs: what each day has and
+     until when. A day opens in short. -->
+<rscript>
+import "../theme.rui";
+import "../stores/almanac.rs";
+import "../stores/degrees.rs";
+</rscript>
+
+<template>
+    <scroll sideways class="max-h-[3000]">
+        <col class="min-w-[956] gap-0">
+            <row class="px-1.5 py-2 gap-2 rounded-lg bg-night">
+                <box class="w-[76]" />
+                <box v-for="n in almanac.degrees.columns" class="w-[114]"><text class="text-xs font-semibold text-moonlight whitespace-nowrap">{{ n.name }}</text></box>
+                <box class="w-[128]"><text class="text-xs font-semibold text-moonlight">{{ almanac.words.year }}</text></box>
+            </row>
+            <row v-for="(d, i) in almanac.degrees.patro" class="px-1.5 py-1.5 gap-2 items-start rounded-lg hover:bg-line"
+                 :bg="d.today ? $good-bg : i % 2 == 1 ? $surface-2 : transparent" @click="almanac.pick_patro(i)">
+                <col class="w-[76] gap-0">
+                    <text class="text-[15] font-bold whitespace-nowrap" :color="d.sunday ? $avoid : $text">{{ d.day }}</text>
+                    <text class="text-[11] text-muted whitespace-nowrap">{{ d.date }}</text>
+                </col>
+                <col v-for="c in d.cells" class="w-[114] gap-1">
+                    <col v-for="p in c.parts" class="gap-0">
+                        <text class="text-[13] font-semibold text-text">{{ p.name }}</text>
+                        <text v-if="p.end != ''" class="text-[11] text-muted">{{ p.end }}</text>
+                    </col>
+                </col>
+                <col class="w-[128] gap-0">
+                    <text v-if="d.kept != ''" class="text-[13] font-semibold" :color="d.major ? $avoid : $accent">{{ d.kept }}</text>
+                    <text v-if="d.bhadra != ''" class="text-[11] text-muted">{{ d.bhadra }}</text>
+                </col>
+            </row>
+        </col>
+    </scroll>
+</template>

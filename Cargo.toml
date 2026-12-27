@@ -1,6 +1,6 @@
 [package]
 name = "nitya-panchang"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 description = "A simple everyday Hindu panchang for any place in the world, from the real sky"
 repository = "https://github.com/prolaxu/nitya-panchang"
@@ -9,7 +9,7 @@ license = "AGPL-3.0-only"
 publish = false
 
 [dependencies]
-ruvi = "0.2"
+ruvi = "0.3"
 # Not on crates.io yet. `embedded` puts the ephemeris (1850-2149, 0.4 MB)
 # inside the program, so it works offline.
 astroeph = { git = "https://github.com/Astroeph/astroeph", rev = "f5bd9513b5fb8d290b8d991a6b2c1eb3dc79657b", features = ["embedded"] }
@@ -21,7 +21,7 @@ miniz_oxide = "0.8"
 png = "0.18"
 
 [build-dependencies]
-ruvi-build = "0.2"
+ruvi-build = "0.3"
 # The icon of the .exe.
 winresource = "0.1"
 

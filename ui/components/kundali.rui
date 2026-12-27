@@ -1,0 +1,27 @@
+<!-- The chart of a moment as North India draws it: the lagna on top, then the
+     houses to the left and round, each with the number of its sign. -->
+<rscript>
+import "../theme.rui";
+import "../stores/almanac.rs";
+import "../stores/degrees.rs";
+</rscript>
+
+<template>
+    <col class="panel md:w-[360]">
+        <text class="title">{{ almanac.words.kundali }}</text>
+        <row class="justify-center">
+            <box class="relative overflow-hidden w-[312] h-[312] bg-surface-2 border-2 border-accent">
+                <line x1="0" y1="0" x2="308" y2="308" stroke="1.5 $accent" />
+                <line x1="308" y1="0" x2="0" y2="308" stroke="1.5 $accent" />
+                <line x1="154" y1="0" x2="0" y2="154" stroke="1.5 $accent" />
+                <line x1="0" y1="154" x2="154" y2="308" stroke="1.5 $accent" />
+                <line x1="154" y1="308" x2="308" y2="154" stroke="1.5 $accent" />
+                <line x1="308" y1="154" x2="154" y2="0" stroke="1.5 $accent" />
+                <col v-for="h in almanac.degrees.houses" class="w-[72] h-[60] gap-0 justify-center" :left="h.x" :top="h.y">
+                    <text class="text-[11] text-muted text-center">{{ h.sign }}</text>
+                    <text v-if="h.grahas != ''" class="text-[13] font-bold text-text text-center">{{ h.grahas }}</text>
+                </col>
+            </box>
+        </row>
+    </col>
+</template>

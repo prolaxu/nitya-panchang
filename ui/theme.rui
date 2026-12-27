@@ -5,26 +5,31 @@ import "ruvi:theme";
 </rscript>
 
 <style>
-    <color name="bg" value="#eef1f2" />
-    <color name="surface" value="#ffffff" />
-    <color name="surface-2" value="#f4f6f7" />
-    <color name="line" value="#d9dfe3" />
-    <color name="track" value="#1b233314" />
-    <color name="text" value="#1b2333" />
-    <color name="muted" value="#515c70" />
-    <color name="faint" value="#667085" />
-    <color name="accent" value="#2b317a" />
-    <color name="primary" value="#2b317a" />
-    <color name="on-accent" value="#ffffff" />
-    <color name="on-primary" value="#ffffff" />
-    <color name="night" value="#1d2152" />
+    <theme mode="auto" />
+    <color name="bg" value="#0f131d" light="#eef1f2" />
+    <color name="surface" value="#181e2b" light="#ffffff" />
+    <color name="surface-2" value="#212938" light="#f4f6f7" />
+    <color name="line" value="#323c4f" light="#d9dfe3" />
+    <color name="track" value="#ffffff1f" light="#1b233314" />
+    <color name="text" value="#e8ebf2" light="#1b2333" />
+    <color name="muted" value="#abb4c5" light="#515c70" />
+    <color name="faint" value="#96a0b4" light="#667085" />
+    <color name="accent" value="#b6bdff" light="#2b317a" />
+    <color name="primary" value="#b6bdff" light="#2b317a" />
+    <color name="on-accent" value="#161a45" light="#ffffff" />
+    <color name="on-primary" value="#161a45" light="#ffffff" />
+    <color name="night" value="#262b66" light="#1d2152" />
     <color name="moonlight" value="#f7ecd0" />
     <color name="dim" value="#b9bde0" />
     <color name="marigold" value="#f0a420" />
-    <color name="good" value="#0d6656" />
-    <color name="good-bg" value="#e0f1ec" />
-    <color name="avoid" value="#ad2f18" />
-    <color name="avoid-bg" value="#fae7e2" />
+    <color name="good" value="#74d3bb" light="#0d6656" />
+    <color name="good-bg" value="#153a33" light="#e0f1ec" />
+    <color name="avoid" value="#ff9f8a" light="#ad2f18" />
+    <color name="avoid-bg" value="#46241e" light="#fae7e2" />
+    <!-- Behind white text, in both. -->
+    <color name="good-fill" value="#0d6656" />
+    <color name="avoid-fill" value="#ad2f18" />
+    <color name="plain-fill" value="#2b317a" />
     <shadow name="card" x="0" y="1" blur="3" color="#1b233314" />
 
     <class name="panel" apply="p-5 gap-3 rounded-2xl bg-surface border border-line" />

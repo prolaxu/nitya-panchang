@@ -17,6 +17,7 @@ fn delhi() -> Settings {
         own_digits: false,
         remind_fasts: false,
         remind_rahu: false,
+        look: ruvi::theme::Mode::Light,
     }
 }
 
@@ -69,6 +70,7 @@ fn before_sunrise_is_still_last_night() {
 fn the_month_opens_a_day() {
     let mut s = open(delhi(), at(10, 0));
     s.resize(1040.0, 860.0);
+    s.resize(1040.0, 1100.0);
     s.click("Month");
     assert!(s.shows("December 2026") && s.shows("Margashirsha – Pausha"));
     assert!(s.shows("Mokshada Ekadashi"));
@@ -76,8 +78,49 @@ fn the_month_opens_a_day() {
     assert_eq!(s.ui().almanac.weeks[3].days[3].note, "Purnima");
     shot(&mut s, "month.png");
     s.check();
+    // A click shows the day in short, and from there all of it.
     s.click("Mokshada Ekadashi");
+    shot(&mut s, "glance.png");
+    assert!(s.ui().almanac.page == "month" && s.shows("20 December 2026"), "{:?}", s.texts());
+    assert!(s.shows("Margashirsha Shukla"));
+    // All five limbs, with what the day's own page says of them.
+    let limbs = |rows: &[ui::LimbRow]| -> Vec<(String, Vec<(String, String)>)> {
+        rows.iter().map(|l| (l.label.clone(), l.parts.iter().map(|p| (p.name.clone(), p.until.clone())).collect())).collect()
+    };
+    let short = limbs(&s.ui().almanac.glance.limbs);
+    let labels: Vec<_> = short.iter().map(|(label, _)| label.as_str()).collect();
+    assert_eq!(labels, ["Tithi", "Vara", "Nakshatra", "Yoga", "Karana"]);
+    assert_eq!(short[1].1, [("Sunday".to_string(), String::new())]);
+    for (label, parts) in &short {
+        assert!(s.shows(label) && parts.iter().all(|(name, _)| s.shows(name)), "{label} {:?}", s.texts());
+    }
+    assert!(s.shows("Mokshada Ekadashi: break the fast") && s.shows("Mon 7:09 AM – 9:13 AM"), "{:?}", s.texts());
+    shot(&mut s, "glance.png");
+    s.check();
+    s.press(ruvi::NamedKey::ArrowRight);
+    assert!(s.shows("21 December 2026") && s.ui().almanac.grid_title == "December 2026");
+    s.click("Done");
+    assert!(!s.ui().almanac.glance.open && s.ui().almanac.page == "month");
+    s.click("Mokshada Ekadashi");
+    // In the smallest window it scrolls to its buttons.
+    s.resize(400.0, 600.0);
+    shot(&mut s, "glance-small.png");
+    s.check();
+    s.click("See the whole day");
+    s.resize(1040.0, 1100.0);
+    let mut whole = limbs(&s.ui().almanac.limbs);
+    whole.insert(1, short[1].clone());
+    assert_eq!(short, whole);
+    assert!(s.ui().almanac.page == "day" && !s.ui().almanac.glance.open);
     assert!(s.shows("Sunday") && s.shows("Margashirsha Shukla"));
+    // On into the next month, which comes along behind it.
+    s.ui_mut().almanac.open_month();
+    s.ui_mut().almanac.pick(4, 4);
+    s.ui_mut().almanac.glance_on(1);
+    s.update();
+    assert!(s.shows("1 January 2027") && s.ui().almanac.grid_title == "January 2027");
+    s.ui_mut().almanac.close_glance();
+    s.ui_mut().almanac.today();
     s.ui_mut().almanac.open_month();
     for _ in 0..11 {
         s.ui_mut().almanac.step_month(-1);
@@ -154,14 +197,32 @@ fn settings_change_words_and_clock() {
     assert!(s.shows("गुरुवार") && s.shows("पौष कृष्ण"));
 }
 
-/// Adds one to the family page, as typed.
-fn add(s: &mut Screen<ui::UiState, Clock>, kind: usize, name: &str, date: &str, time: &str) {
-    let f = &mut s.ui_mut().almanac.family;
-    f.add();
-    f.pick_kind(kind);
-    (f.name, f.date, f.time) = (name.into(), date.into(), time.into());
-    f.save().unwrap();
-    s.update();
+/// Every tithi of a month has a place in it, also one that no sunrise sees,
+/// with the end that the day's own page gives, and in a narrow window too.
+#[test]
+fn the_month_has_every_tithi() {
+    let mut s = open(delhi(), at(10, 0));
+    s.ui_mut().almanac.open(1);
+    for _ in 0..13 {
+        s.ui_mut().almanac.step_month(-1);
+        let a = &s.ui().almanac;
+        let days: Vec<_> = a.weeks.iter().flat_map(|w| &w.days).filter(|d| !d.day.is_empty()).collect();
+        for pair in days.windows(2) {
+            let steps = (pair[1].phase + 30 - pair[0].phase) % 30;
+            assert_eq!(steps == 2, !pair[0].skipped.is_empty(), "{} {}", a.grid_title, pair[0].day);
+            assert!(steps <= 2, "{} {}: {steps}", a.grid_title, pair[0].day);
+        }
+    }
+    s.ui_mut().almanac.this_month();
+    for (width, height) in [(1040.0, 1100.0), (800.0, 1300.0), (400.0, 2900.0)] {
+        s.resize(width, height);
+        // The 20th, Ekadashi, and the full moon that comes and goes on the 23rd.
+        for text in ["Ekadashi", "until 8:15 PM", "Mokshada Ekadashi", "Pradosh Vrat", "Sankashti Chaturthi", "Purnima until 6:58 AM Thu"] {
+            assert!(s.shows(text), "{width}: {text} {:?}", s.texts());
+        }
+        shot(&mut s, &format!("month-{width}.png"));
+        s.check();
+    }
 }
 
 /// Every page and dialog in every language, wide and narrow: nothing is cut
@@ -172,16 +233,19 @@ fn every_language_fits() {
     let pages = [
         ("day", 1180.0, 2300.0),
         ("eclipse", 1400.0, 2600.0),
-        ("month", 860.0, 860.0),
-        ("year", 2600.0, 8000.0),
+        ("month", 1300.0, 2900.0),
+        ("year", 4600.0, 11000.0),
         ("muhurat", 3000.0, 4500.0),
-        ("family", 1100.0, 1400.0),
-        ("degrees", 1100.0, 1200.0),
+        ("degrees", 1200.0, 2100.0),
         ("ephemeris", 2200.0, 2200.0),
-        ("hours", 1200.0, 1200.0),
-        ("book", 1300.0, 1400.0),
+        ("book", 1400.0, 1600.0),
         ("place", 860.0, 860.0),
-        ("settings", 600.0, 600.0),
+        ("settings", 680.0, 720.0),
+        ("fast", 1180.0, 2400.0),
+        ("date", 700.0, 700.0),
+        ("glance", 1300.0, 2900.0),
+        ("glance-eclipse", 4600.0, 11000.0),
+        ("glance-good", 3000.0, 4500.0),
         ("share", 600.0, 600.0),
     ];
     let only = std::env::var("LANGS").unwrap_or_default();
@@ -191,38 +255,49 @@ fn every_language_fits() {
             t.spawn(move || {
                 let own_digits = Settings::parse(&format!("language = {lang}")).own_digits;
                 let mut s = open(Settings { lang, own_digits, ..delhi() }, at(10, 0));
-                add(&mut s, 0, "Asha", "24 12 1990", "14:30");
-                add(&mut s, 1, "Mohan Lal", "3/5/2011", "");
                 for (size, width) in [("wide", 1040.0), ("narrow", 400.0)] {
                     for (page, wide, narrow) in pages {
                         s.resize(width, if size == "wide" { wide } else { narrow });
                         let a = &mut s.ui_mut().almanac;
                         a.settings_open = page == "settings";
                         a.sharing = page == "share";
-                        a.family.adding = false;
                         a.close_places();
+                        a.close_dates();
+                        a.close_glance();
                         a.today();
                         a.degrees.go_at(Default::default(), ui::Mode::Day);
-                        a.open(["day", "month", "year", "muhurat", "family", "degrees"].iter().position(|p| *p == page).unwrap_or(0));
+                        a.open(["day", "month", "year", "muhurat", "degrees"].iter().position(|p| *p == page).unwrap_or(0));
                         match page {
                             "place" => a.choose_place(),
+                            "date" => a.choose_date(),
+                            // The 20th, an Ekadashi.
+                            "glance" => {
+                                a.open(1);
+                                a.pick(3, 0);
+                            }
+                            // Diwali has the longest names.
+                            "fast" => (0..46).for_each(|_| a.step(-1)),
                             "ephemeris" => {
-                                a.open(5);
+                                a.open(4);
                                 a.degrees.show_month();
                             }
                             "book" => {
-                                a.open(5);
+                                a.open(4);
                                 a.degrees.show_book();
-                            }
-                            "hours" => {
-                                a.open(5);
-                                a.degrees.show_hours();
                             }
                             "eclipse" => {
                                 a.open(2);
                                 a.pick_eclipse(1);
+                                a.open_glance();
                             }
-                            "family" => a.family.add(),
+                            "glance-eclipse" => {
+                                a.open(2);
+                                a.pick_eclipse(1);
+                            }
+                            "glance-good" => {
+                                a.open(3);
+                                a.pick_good(0);
+                            }
                             _ => {}
                         }
                         s.update();
@@ -234,6 +309,134 @@ fn every_language_fits() {
             });
         }
     });
+}
+
+/// Every page in dark colors, with text that can be read.
+#[test]
+fn dark_colors_can_be_read() {
+    let mut s = open(Settings { look: ruvi::theme::Mode::Dark, ..delhi() }, at(10, 0));
+    assert!(ruvi::theme::is_dark());
+    for (size, width, height) in [("wide", 1040.0, 1180.0), ("narrow", 400.0, 2400.0)] {
+        s.resize(width, height);
+        for (page, name) in ["day", "month", "year", "muhurat", "degrees"].iter().enumerate() {
+            s.ui_mut().almanac.open(page);
+            s.update();
+            shot(&mut s, &format!("dark-{name}-{size}.png"));
+            s.check();
+        }
+        s.ui_mut().almanac.degrees.show_book();
+        s.update();
+        shot(&mut s, &format!("dark-book-{size}.png"));
+        s.check();
+        s.ui_mut().almanac.degrees.show_day();
+        s.ui_mut().almanac.open(0);
+        s.ui_mut().almanac.choose_date();
+        s.update();
+        shot(&mut s, &format!("dark-date-{size}.png"));
+        s.check();
+        s.ui_mut().almanac.close_dates();
+        s.ui_mut().almanac.open_month();
+        s.ui_mut().almanac.pick(3, 0);
+        s.update();
+        shot(&mut s, &format!("dark-glance-{size}.png"));
+        s.check();
+        s.ui_mut().almanac.open(0);
+        s.ui_mut().almanac.settings_open = true;
+        s.update();
+        shot(&mut s, &format!("dark-settings-{size}.png"));
+        s.check();
+        s.ui_mut().almanac.settings_open = false;
+    }
+    s.ui_mut().almanac.settings_open = true;
+    s.update();
+    s.click("Light");
+    assert!(!ruvi::theme::is_dark());
+    s.click("Dark");
+    assert!(ruvi::theme::is_dark());
+    // Paper stays white.
+    s.ui_mut().almanac.print("");
+    assert!(!ruvi::theme::is_dark());
+}
+
+#[test]
+fn goes_to_any_date() {
+    let mut s = open(delhi(), at(10, 0));
+    s.resize(1040.0, 1300.0);
+    s.click("December 2026");
+    assert!(s.shows("Go to a date"));
+    s.type_text("8/11/2026");
+    assert_eq!(s.ui().almanac.dates_title, "November 2026", "it follows what is typed");
+    shot(&mut s, "date.png");
+    s.check();
+    s.press(ruvi::NamedKey::Enter);
+    assert!(!s.ui().almanac.dating && s.shows("November 2026") && s.shows("Sunday"));
+    assert!(s.shows("Diwali: Lakshmi Puja") && s.shows("5:55 PM – 7:51 PM"), "{:?}", s.texts());
+
+    s.click("November 2026");
+    s.type_text("99/99");
+    s.press(ruvi::NamedKey::Enter);
+    assert!(s.ui().almanac.dating && s.shows("Date: day month year, 1900 – 2100"));
+    s.ui_mut().almanac.step_dates(12);
+    s.update();
+    assert!(s.shows("November 2027"));
+    // The 1st is a Monday.
+    s.ui_mut().almanac.pick_date(0, 1);
+    s.update();
+    assert!(!s.ui().almanac.dating && s.shows("November 2027") && s.shows("Monday"));
+    s.ui_mut().almanac.choose_date();
+    s.ui_mut().almanac.go_to_now();
+    s.update();
+    assert!(s.ui().almanac.is_today && s.shows("Thursday"));
+}
+
+#[test]
+fn says_when_a_fast_is_broken() {
+    let mut s = open(delhi(), at(10, 0));
+    s.resize(1040.0, 1300.0);
+    assert!(!s.shows("Fast and puja times"), "nothing is kept on the 24th");
+    // Mokshada Ekadashi is on the 20th.
+    s.ui_mut().almanac.step(-4);
+    s.update();
+    assert!(s.shows("Mokshada Ekadashi: break the fast") && s.shows("Mon 7:09 AM – 9:13 AM"), "{:?}", s.texts());
+    s.ui_mut().almanac.step(1);
+    s.update();
+    assert!(s.shows("Mokshada Ekadashi: break the fast") && s.shows("7:09 AM – 9:13 AM"), "{:?}", s.texts());
+    // The first half of the full moon's tithi, on the 23rd, is Bhadra.
+    s.ui_mut().almanac.step(2);
+    s.update();
+    assert_eq!(s.count("Vishti (Bhadra)"), 2, "as a karana and as a time to avoid");
+    // Sankashti Chaturthi, on the 26th.
+    s.ui_mut().almanac.step(3);
+    s.update();
+    assert!(s.shows("Sankashti Chaturthi: moonrise"), "{:?}", s.texts());
+    shot(&mut s, "fast.png");
+    s.check();
+}
+
+/// A coming festival opens the same dialog, over the day's page.
+#[test]
+fn a_coming_day_is_shown_in_short() {
+    let mut s = open(delhi(), at(10, 0));
+    s.click("Sankashti Chaturthi");
+    let a = &s.ui().almanac;
+    assert!(a.glance.open && a.is_today && a.page == "day");
+    assert!(s.shows("26 December 2026") && s.shows("Sankashti Chaturthi: moonrise"), "{:?}", s.texts());
+    s.check();
+    s.click("See the whole day");
+    assert!(!s.ui().almanac.glance.open && !s.ui().almanac.is_today && s.shows("Saturday"));
+}
+
+/// In a narrow window what holds now is above the festivals, and only once.
+#[test]
+fn now_comes_first() {
+    let mut s = open(delhi(), at(10, 0));
+    for width in [1040.0, 400.0] {
+        s.resize(width, 2300.0);
+        assert_eq!(s.count("Udveg: avoid new beginnings"), 1, "{width}");
+    }
+    let texts = s.texts();
+    let place = |t: &str| texts.iter().position(|x| *x == t).unwrap();
+    assert!(place("Udveg: avoid new beginnings") < place("Coming festivals and fasts"));
 }
 
 #[test]
@@ -273,11 +476,40 @@ fn the_year_can_be_searched_and_opens_a_day() {
     assert!(s.shows("2026") && s.shows("Diwali") && s.shows("Maha Shivaratri"));
     shot(&mut s, "year.png");
     s.check();
+    // The next festival first, then the months to come, then those that are over.
+    let y = &s.ui().almanac.year;
+    assert_eq!((y.next_name.as_str(), y.next_left.as_str()), ("Vasant Panchami", "49 days"));
+    let order: Vec<_> = y.months.iter().map(|m| m.name.as_str()).collect();
+    assert_eq!((order[0], order[1], order.len()), ("December", "January", 12));
+    assert!(y.months[1].earlier && s.count("Earlier this year") == 1);
+    // All of a day in one tile, the festival by its name.
+    let march = y.months.iter().find(|m| m.name == "March").unwrap();
+    let third: Vec<_> = march.days.iter().filter(|d| d.day == "3").collect();
+    assert_eq!(third.len(), 1);
+    assert_eq!((third[0].name.as_str(), third[0].also.as_str()), ("Holika Dahan (Holi next day)", "Chandra Grahan  ·  Purnima"));
+    s.click("Vasant Panchami");
+    assert!(s.ui().almanac.glance.open && s.shows("11 February 2027"), "{:?}", s.texts());
+    s.click("Done");
+    // One kind only.
+    s.click("Ekadashi");
+    let y = &s.ui().almanac.year;
+    assert!(y.next_name.is_empty() && y.eclipses.is_empty());
+    assert!(y.months.iter().flat_map(|m| &m.days).all(|d| d.ekadashi && d.name.ends_with("Ekadashi")));
+    s.click("Eclipses");
+    assert_eq!((s.ui().almanac.year.months.len(), s.ui().almanac.year.eclipses.len()), (0, 4));
+    s.click("All");
+    s.ui_mut().almanac.year.step(1);
+    s.update();
+    let y = &s.ui().almanac.year;
+    assert!(y.months[0].name == "January" && y.next_name.is_empty() && y.months.iter().all(|m| !m.earlier));
+    s.ui_mut().almanac.year.step(-1);
     s.ui_mut().almanac.year.search = "diw".into();
     s.ui_mut().almanac.year.find();
     s.update();
     assert!(s.shows("November") && !s.shows("Maha Shivaratri"));
     s.click("Diwali");
+    assert!(s.ui().almanac.page == "year" && s.shows("8 November 2026") && s.shows("Diwali: Lakshmi Puja"), "{:?}", s.texts());
+    s.click("See the whole day");
     assert_eq!(s.ui().almanac.month_year, "November 2026");
     assert!(s.shows("Sunday") && s.shows("8"));
     // English words find it in another language too.
@@ -300,42 +532,20 @@ fn finds_good_days() {
     s.check();
     s.click("New vehicle");
     assert!(!s.shows("24 December – 14 January"));
-    let first = s.ui().almanac.muhurat.days[0].date.clone();
+    let (first, time) = (s.ui().almanac.muhurat.days[0].date.clone(), s.ui().almanac.muhurat.days[0].time.clone());
     s.click(&first);
+    // It says what the day is good for, and when; the day after is not.
+    assert_eq!((s.ui().almanac.page.as_str(), s.ui().almanac.glance.good.as_str()), ("muhurat", "New vehicle"));
+    assert!(s.ui().almanac.glance.good_time == time && s.count(&time) == 2, "{:?}", s.texts());
+    shot(&mut s, "glance-good.png");
+    s.check();
+    s.press(ruvi::NamedKey::ArrowRight);
+    assert!(s.ui().almanac.glance.good.is_empty() && s.ui().almanac.glance.open);
+    s.click("See the whole day");
     assert_eq!(s.ui().almanac.page, "day");
     s.ui_mut().almanac.open(3);
     s.ui_mut().almanac.turn(1);
     assert_eq!(s.ui().almanac.muhurat.title, "January 2027 – March 2027");
-}
-
-#[test]
-fn keeps_the_family() {
-    let mut s = open(delhi(), at(10, 0));
-    s.resize(1040.0, 900.0);
-    s.click("Family");
-    s.click("Add a person");
-    s.type_text("Asha");
-    s.click("Save");
-    assert!(s.shows("Write a name, a date like 24 12 1990 and a time like 14:30"));
-    s.ui_mut().almanac.family.date = "24 12 1990".into();
-    s.ui_mut().almanac.family.time = "2:30 pm".into();
-    s.update();
-    // Another place for the birth, and the panchang stays where it is.
-    s.click_nth("New Delhi", 1);
-    s.type_text("mumbai");
-    s.click("Mumbai");
-    assert_eq!((s.ui().almanac.place.as_str(), s.ui().almanac.family.place.as_str()), ("New Delhi", "Mumbai"));
-    s.click("Save");
-    assert!(s.shows("Asha") && s.shows("Pausha Shukla Saptami"), "{:?}", s.texts());
-    add(&mut s, 1, "Mohan", "3/5/2011", "");
-    shot(&mut s, "family.png");
-    s.check();
-    s.ui_mut().almanac.open(4);
-    s.ui_mut().almanac.family.remove(0).unwrap();
-    s.update();
-    assert_eq!(s.ui().almanac.family.rows.len(), 2, "asks first");
-    s.click("Remove");
-    assert!(!s.shows("Asha") && s.shows("Mohan"));
 }
 
 #[test]
@@ -362,16 +572,16 @@ fn shows_the_degrees_of_a_month() {
     };
     shot(&mut s, "degrees.png");
     s.check();
-    // drikpanchang.com, as in `people.rs`.
+    // drikpanchang.com, as in `grahas.rs`.
     s.ui_mut().almanac.degrees.time = "12:00 pm".into();
     s.ui_mut().almanac.degrees.typed();
-    assert_eq!(there(&s, 24, 0), ("Dhanu".into(), "08°12′34″".into(), false));
-    assert_eq!(there(&s, 24, 1), ("Mithuna".into(), "11°12′25″".into(), false));
-    assert_eq!(there(&s, 24, 4), ("Simha".into(), "02°34′55″".into(), true));
+    assert_eq!(there(&s, 24, 0), ("Dhanu".into(), "08°12′".into(), false));
+    assert_eq!(there(&s, 24, 1), ("Mithuna".into(), "11°12′".into(), false));
+    assert_eq!(there(&s, 24, 4), ("Simha".into(), "02°34′".into(), true));
     // A time that makes no sense changes nothing.
     s.ui_mut().almanac.degrees.time = "12:".into();
     s.ui_mut().almanac.degrees.typed();
-    assert_eq!(there(&s, 24, 0).1, "08°12′34″");
+    assert_eq!(there(&s, 24, 0).1, "08°12′");
     // The Sun enters Dhanu when the panchang says so.
     let dhanu = nitya_panchang::astro::Limb::SunSign.span(at(12, 0)).start;
     let all = ui::entries(at(0, 0) - 23.0 * 86_400.0, at(0, 0) + 8.0 * 86_400.0);
@@ -413,71 +623,89 @@ fn shows_the_degrees_of_a_month() {
     assert!(s.shows("24 December 2026, Thu") && s.shows("08°") && s.ui().almanac.degrees.at_now);
 }
 
-/// New Delhi, 24 December 2026: sunrise 7:11 AM, sunset 5:30 PM.
+/// The chart of a moment and the lagnas of its day.
 #[test]
-fn shows_the_degrees_of_every_hour() {
-    let mut s = open(delhi(), at(12, 20));
-    s.resize(1040.0, 1100.0);
+fn shows_a_chart_and_the_lagnas() {
+    let mut s = open(delhi(), at(12, 0));
+    s.resize(1040.0, 1200.0);
     s.click("Degrees");
-    s.click("Hourly");
-    let d = &s.ui().almanac.degrees;
-    let times: Vec<&str> = d.days.iter().map(|d| d.day.as_str()).collect();
-    assert_eq!(times[..3], ["7:11 AM", "8:00 AM", "9:00 AM"]);
-    assert_eq!(times[times.len() - 2..], ["5:00 PM", "5:30 PM"]);
-    assert_eq!(times.len(), 12);
-    let marked: Vec<&str> = d.days.iter().filter(|d| d.today).map(|d| d.day.as_str()).collect();
-    assert_eq!(marked, ["12:00 PM"]);
-    // At noon as in the other two tables.
-    assert_eq!((d.days[5].places[0].degree.as_str(), d.days[5].places[1].degree.as_str()), ("08°12′34″", "11°12′25″"));
-    assert!(s.shows("Sunrise") && s.shows("Sunset") && s.shows("24 December 2026, Thu"));
-    shot(&mut s, "hours.png");
+    shot(&mut s, "degrees-day.png");
     s.check();
-    s.ui_mut().almanac.turn(1);
-    assert!(s.ui().almanac.degrees.title.starts_with("25 December") && s.ui().almanac.degrees.days.iter().all(|d| !d.today));
-    // An hour opens in full.
-    s.click("8:00 AM");
     let d = &s.ui().almanac.degrees;
-    assert!(!d.hourly && d.rows.len() == 9 && d.time == "8:00 AM" && d.title.starts_with("25 December"));
-    // Where the Sun doesn't set, still a day of hours.
-    let north = Settings { lat: 69.65, lon: 18.96, zone: "Europe/Oslo".into(), ..delhi() };
-    let mut s = open(north, at(12, 0));
+    // Meena rises, so the Sun in Dhanu is in the tenth house.
+    let houses: Vec<_> = d.houses.iter().map(|h| (h.sign.as_str(), h.grahas.as_str())).collect();
+    assert_eq!((houses[0], houses[9]), (("12", "Sa"), ("9", "Su Me")));
+    assert_eq!(houses.iter().map(|h| h.1.split_whitespace().count()).sum::<usize>(), 9);
+    let lagnas: Vec<_> = d.lagnas.iter().map(|l| (l.sign.as_str(), l.begins.as_str())).collect();
+    assert_eq!((lagnas[0], lagnas[11]), (("Makara", "8:44 AM"), ("Dhanu", "6:36 AM Fri")));
+    let rising: Vec<_> = d.lagnas.iter().filter(|l| l.rising).map(|l| l.sign.as_str()).collect();
+    assert_eq!(rising, ["Meena"]);
+    // Too far north for lagnas there is still the rest.
+    let mut s = open(Settings { lat: 69.65, lon: 18.96, zone: "Europe/Oslo".into(), ..delhi() }, at(12, 0));
     s.click("Degrees");
-    s.click("Hourly");
-    assert_eq!(s.ui().almanac.degrees.days.len(), 13);
+    let d = &s.ui().almanac.degrees;
+    assert!(d.rows.len() == 9 && d.lagnas.is_empty() && d.houses.is_empty());
+    s.ui_mut().almanac.degrees.show_book();
+    assert!(s.ui().almanac.degrees.patro.len() > 12);
 }
 
-/// Ashwina Shukla 2015 in Kashi, a page of the Hrishikesh Panchang. The table is
-/// laid out like its own, but the numbers aren't compared: it counts by the old
-/// rules, by which Jupiter is 2.5 degrees from where it is seen.
+/// Half a month on a page, as in the printed panchangs, with normal dates.
 #[test]
-fn shows_half_a_month_as_books_do() {
-    let kashi = Settings { lat: 25.32, lon: 83.0, ..delhi() };
-    let at_noon = nitya_panchang::panchang::Site { lat: 25.32, lon: 83.0, tz: jiff::tz::TimeZone::get("Asia/Kolkata").unwrap() };
-    let mut s = open(kashi, at_noon.midnight(jiff::civil::date(2015, 10, 20)) + 43_200.0);
-    s.resize(1040.0, 1100.0);
+fn shows_the_panchang_of_half_a_month() {
+    let mut s = open(delhi(), at(10, 0));
+    s.resize(1040.0, 1200.0);
     s.click("Degrees");
-    s.click("Book");
-    shot(&mut s, "book.png");
+    s.click("Panchang");
+    shot(&mut s, "patro.png");
     s.check();
-    let days = &s.ui().almanac.degrees.days;
-    let firsts: Vec<&str> = days.iter().map(|d| d.day.as_str()).collect();
-    assert_eq!(firsts, [
-        "1 Tue", "1 Wed", "2 Thu", "3 Fri", "4 Sat", "5 Sun", "6 Mon", "7 Tue", "8 Wed", "9 Thu", "10 Fri", "11 Sat", "13 Sun",
-        "14 Mon", "15 Tue"
-    ]);
-    assert!(days.iter().all(|d| d.places.len() == 9) && days[7].today);
-    assert_eq!((days[0].places[0].degree.as_str(), days[0].places[0].sign.as_str()), ("5-25-16-38", "Kanya"));
-    // A row opens that sunrise in full.
-    s.ui_mut().almanac.degrees.pick(0);
     let d = &s.ui().almanac.degrees;
-    assert!(d.at_sunrise && d.title.starts_with("13 October 2015"));
-    assert_eq!((d.rows[0].degree.as_str(), d.rows[0].minutes.as_str()), ("25°", "16′ 38″"));
-    s.ui_mut().almanac.degrees.show_book();
+    assert!(d.title.starts_with("Pausha Krishna") && d.patro.len() == 15 && d.rows.is_empty() && d.houses.is_empty());
+    let day = d.patro.iter().find(|d| d.day == "24 Thu").unwrap();
+    let cells: Vec<_> = day.cells.iter().map(|c| (c.parts[0].name.as_str(), c.parts[0].end.as_str())).collect();
+    assert!(day.today && day.date == "December");
+    assert_eq!(cells, [
+        ("Pratipada", "until 3:08 AM Fri"),
+        ("Ardra", "until 1:47 AM Fri"),
+        ("Shukla", "until 12:51 PM"),
+        ("Balava", "until 5:02 PM"),
+        ("Mithuna", ""),
+        ("↑ 7:11 AM", "↓ 5:30 PM"),
+    ]);
+    // A nakshatra that lasts past the next sunrise.
+    let last = &d.patro[14].cells[1].parts;
+    assert!(last.len() == 1 && last[0].name == "Purva Ashadha" && last[0].end.ends_with("Fri"), "{}", last[0].end);
+    let ekadashi = d.patro.iter().find(|d| d.kept.contains("Saphala Ekadashi")).unwrap();
+    assert_eq!(ekadashi.day, "3 Sun");
+    assert!(d.patro.iter().any(|d| d.bhadra.starts_with("Vishti (Bhadra): ")));
+    // A row shows the day in short.
+    s.ui_mut().almanac.pick_patro(0);
+    assert!(s.ui().almanac.glance.open && s.ui().almanac.page == "degrees");
+    s.ui_mut().almanac.close_glance();
     // The next half month begins on the day after.
     s.ui_mut().almanac.turn(1);
-    assert!(s.ui().almanac.degrees.days[0].day.starts_with("1 ") && s.ui().almanac.degrees.title.contains("Krishna"));
+    let d = &s.ui().almanac.degrees;
+    assert!(d.title.starts_with("Pausha Shukla") && d.patro[0].day == "8 Fri", "{} {}", d.title, d.patro[0].day);
     s.ui_mut().almanac.turn(-1);
-    assert_eq!(s.ui().almanac.degrees.days.len(), 15);
+    assert_eq!(s.ui().almanac.degrees.patro[0].day, "24 Thu");
+}
+
+/// The days of Ashwina Shukla 2015 in Kashi, as in the Hrishikesh Panchang.
+#[test]
+fn half_a_month_has_the_days_of_a_book() {
+    let kashi = Settings { lat: 25.32, lon: 83.0, ..delhi() };
+    let site = nitya_panchang::panchang::Site { lat: 25.32, lon: 83.0, tz: jiff::tz::TimeZone::get("Asia/Kolkata").unwrap() };
+    let mut s = open(kashi, site.midnight(jiff::civil::date(2015, 10, 20)) + 43_200.0);
+    s.click("Degrees");
+    s.click("Panchang");
+    let d = &s.ui().almanac.degrees;
+    assert!(d.title.starts_with("Ashwina Shukla") && d.patro[7].today, "{}", d.title);
+    let tithis: Vec<&str> = d.patro.iter().map(|d| d.cells[0].parts[0].name.as_str()).collect();
+    // The first is on two days, and the twelfth on none.
+    assert_eq!(tithis, [
+        "Pratipada", "Pratipada", "Dwitiya", "Tritiya", "Chaturthi", "Panchami", "Shashthi", "Saptami", "Ashtami", "Navami",
+        "Dashami", "Ekadashi", "Trayodashi", "Chaturdashi", "Purnima"
+    ]);
+    assert_eq!((d.patro[0].day.as_str(), d.patro[14].day.as_str()), ("13 Tue", "27 Tue"));
 }
 
 /// In New Delhi, an eclipse of the Moon on 3 March 2026.
@@ -504,7 +732,7 @@ fn shows_an_eclipse() {
     let y = &s.ui().almanac.year;
     let seen: Vec<bool> = y.eclipses.iter().map(|e| !e.time.is_empty()).collect();
     assert_eq!(seen, [false, true, false, false]);
-    let named = |m: &ui::YearMonth| m.days.iter().filter(|d| d.name.contains("Grahan")).count();
+    let named = |m: &ui::YearMonth| m.days.iter().filter(|d| (d.name.clone() + &d.also).contains("Grahan")).count();
     assert_eq!(y.months.iter().map(named).sum::<usize>(), 1);
     shot(&mut s, "eclipse-year.png");
     s.check();
@@ -514,6 +742,15 @@ fn shows_an_eclipse() {
     // The one of 12 August is not for New Delhi.
     s.ui_mut().almanac.pick_eclipse(2);
     s.update();
+    assert_eq!((s.ui().almanac.glance.eclipse.as_str(), s.ui().almanac.glance.eclipse_time.as_str()), ("Surya Grahan", ""));
+    s.ui_mut().almanac.pick_eclipse(1);
+    s.update();
+    assert!(s.ui().almanac.glance.sutak.starts_with("Sutak: 9:39 AM – 6:4"), "{}", s.ui().almanac.glance.sutak);
+    assert!(s.ui().almanac.glance.kept.iter().all(|k| !k.name.contains("Grahan")), "said once");
+    shot(&mut s, "glance-eclipse.png");
+    s.check();
+    s.ui_mut().almanac.pick_eclipse(2);
+    s.click("See the whole day");
     assert!(s.shows("Surya Grahan") && s.shows("Not visible from here, so there is no sutak"));
     s.ui_mut().almanac.today();
     s.click("Month");
@@ -539,15 +776,6 @@ fn saves_a_calendar_file() {
     let file = std::fs::read_to_string(folder.join("year.ics")).unwrap();
     assert!(file.contains("SUMMARY:Diwali") && file.contains("DTSTART;VALUE=DATE:20261108"));
     assert!(s.ui().almanac.saved.starts_with("Saved: "), "{}", s.ui().almanac.saved);
-    // The family's, for ten years.
-    add(&mut s, 0, "Asha", "24 12 1990", "14:30");
-    s.ui_mut().almanac.open(4);
-    s.update();
-    s.choose_files([folder.join("family.ics")]);
-    s.click("Calendar file");
-    s.settle();
-    let file = std::fs::read_to_string(folder.join("family.ics")).unwrap();
-    assert_eq!(file.matches("SUMMARY:Asha (Birthday)").count(), 10);
     std::fs::remove_dir_all(folder).unwrap();
 }
 
@@ -561,6 +789,7 @@ fn settings_survive_the_file_and_its_damage() {
         amanta: true,
         own_digits: true,
         remind_rahu: true,
+        look: ruvi::theme::Mode::Dark,
         ..delhi()
     };
     assert_eq!(Settings::parse(&changed.text()), changed);

@@ -1,14 +1,14 @@
-//! Reminders: a notice on the evening before a festival, a fast or a family
-//! date, one before Rahu Kaal, and one before the sutak of an eclipse. A small process without a window,
-//! `nitya-panchang --remind`, shows them, also while the app is closed. It
-//! starts with the desktop, and ends when the reminders are turned off.
+//! Reminders: a notice on the evening before a festival or a fast, one
+//! before Rahu Kaal, and one before the sutak of an eclipse. A small process
+//! without a window, `nitya-panchang --remind`, shows them, also while the app
+//! is closed. It starts with the desktop, and ends when the reminders are
+//! turned off.
 //!
 //! Linux desktops only, for now.
 
 use crate::astro::DAY;
 use crate::eclipse::eclipses;
 use crate::panchang::{Kept, kept};
-use crate::people::{self, Person};
 use crate::settings::{self, Settings};
 use crate::voice::Voice;
 use jiff::civil::Date;
@@ -35,23 +35,21 @@ pub struct Notice {
 
 /// The notices whose time comes after `after`, up to and at `now`, and that
 /// are still of use at `now`.
-pub fn due(voice: &Voice, people: &[Person], after: f64, now: f64) -> Vec<Notice> {
+pub fn due(voice: &Voice, after: f64, now: f64) -> Vec<Notice> {
     let today = voice.site.local(now).date();
-    let all = evening(voice, people, today).into_iter().chain(rahu(voice, today)).chain(sutak(voice, now));
+    let all = evening(voice, today).into_iter().chain(rahu(voice, today)).chain(sutak(voice, now));
     all.filter(|n| after < n.at && n.at <= now && now < n.until).collect()
 }
 
 /// About tomorrow.
-fn evening(voice: &Voice, people: &[Person], today: Date) -> Option<Notice> {
+fn evening(voice: &Voice, today: Date) -> Option<Notice> {
     if !voice.set.remind_fasts {
         return None;
     }
     let tomorrow = today.saturating_add(jiff::Span::new().days(1));
     let told = |k: Kept| matches!(k, Kept::Festival(_) | Kept::Ekadashi(_) | Kept::Pradosh | Kept::Sankashti | Kept::Eclipse(_));
-    let mut names: Vec<String> =
+    let names: Vec<String> =
         kept(tomorrow, tomorrow, &voice.site).into_iter().filter(|k| told(k.1)).map(|k| voice.kept(k.1)).collect();
-    let theirs = people.iter().filter(|p| p.next(tomorrow, &voice.site) == Some(tomorrow));
-    names.extend(theirs.map(|p| format!("{} ({})", p.name, voice.name("kinds", p.kind as usize))));
     let midnight = voice.site.midnight(today);
     (!names.is_empty()).then(|| Notice {
         at: midnight + EVENING,
@@ -116,22 +114,21 @@ pub fn run() -> Result<(), Error> {
     let seen = beside("reminded.txt");
     let last = std::fs::read_to_string(&seen).ok().and_then(|t| t.trim().parse::<f64>().ok());
     let mut last = last.unwrap_or_else(|| Voice::default().now());
-    let mut known: Option<(Vec<Option<std::time::SystemTime>>, Voice, Vec<Person>)> = None;
+    let mut known: Option<(Option<std::time::SystemTime>, Voice)> = None;
     loop {
-        // Reads the files again only if they changed.
-        let family = people_file(&file);
-        let times: Vec<_> = [&file, &family].map(|f| f.metadata().and_then(|m| m.modified()).ok()).into();
-        if known.as_ref().is_none_or(|k| k.0 != times) {
-            known = Some((times, Voice::new(Settings::load(&file), None), people::load(&family)));
+        // Reads the file again only if it changed.
+        let time = file.metadata().and_then(|m| m.modified()).ok();
+        if known.as_ref().is_none_or(|k| k.0 != time) {
+            known = Some((time, Voice::new(Settings::load(&file), None)));
         }
-        let Some((_, voice, people)) = &known else {
+        let Some((_, voice)) = &known else {
             return Ok(());
         };
         if !(voice.set.remind_fasts || voice.set.remind_rahu) {
             return Ok(());
         }
         let now = voice.now();
-        for notice in due(voice, people, last, now) {
+        for notice in due(voice, last, now) {
             if let Err(e) = show(&notice) {
                 eprintln!("could not show a reminder: {e}");
             }
@@ -140,11 +137,6 @@ pub fn run() -> Result<(), Error> {
         last = now;
         std::thread::sleep(Duration::from_secs(60));
     }
-}
-
-/// Where the family is kept: beside the settings.
-pub fn people_file(settings: &Path) -> PathBuf {
-    settings.with_file_name("people.txt")
 }
 
 /// Starts the reminders now and with the desktop, or stops both, as

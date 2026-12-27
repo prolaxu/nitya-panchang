@@ -1,11 +1,14 @@
-//! Where the nine grahas are: at one moment, with nakshatra and pada, at every
-//! hour from sunrise to sunset, or on every day of a month, and when they enter a new rashi. The time is now, one
-//! of the day, sunrise or sunset.
+//! Where the nine grahas are: at one moment, with nakshatra, pada and a chart,
+//! or on every day of a month, and when they enter a new rashi. The time is
+//! now, one of the day, sunrise or sunset. And the panchang of half a month in
+//! a table, as in the printed ones.
 
-use crate::astro::{Graha, Limb, grahas};
+use crate::astro::{Graha, Limb, Span, grahas, lagna, lagna_starts};
 use crate::lang::plain;
-use crate::panchang::Month;
-use crate::people;
+use crate::names;
+use crate::panchang::{Day, Kept, Month, kept};
+use crate::puja::bhadra;
+use crate::typed;
 use crate::voice::Voice;
 use jiff::civil::{Date, Time};
 
@@ -23,8 +26,6 @@ pub struct GrahaRow {
     pub degree: String,
     pub sign: String,
     pub minutes: String,
-    /// The same from the beginning of the zodiac, 0 to 360.
-    pub full: String,
     pub nakshatra: String,
     pub pada: String,
     pub retrograde: bool,
@@ -40,7 +41,6 @@ pub struct DegreeDay {
     #[ruvi(max = 9)]
     pub places: Vec<DegreePlace>,
     on: Date,
-    at: Option<Time>,
 }
 
 #[derive(ruvi::Item)]
@@ -54,21 +54,80 @@ pub struct Entry {
     pub when: String,
 }
 
+/// A day of the half month as the printed patros have it.
+#[derive(ruvi::Item)]
+pub struct PatroDay {
+    pub day: String,
+    pub date: String,
+    pub sunday: bool,
+    pub today: bool,
+    /// Tithi, nakshatra, yoga, karana, the Moon and the Sun.
+    #[ruvi(max = 6)]
+    pub cells: Vec<PatroCell>,
+    pub kept: String,
+    pub major: bool,
+    pub bhadra: String,
+    on: Date,
+}
+
+#[derive(ruvi::Item)]
+pub struct PatroCell {
+    #[ruvi(max = 3)]
+    pub parts: Vec<PatroPart>,
+}
+
+#[derive(ruvi::Item)]
+pub struct PatroPart {
+    pub name: String,
+    pub end: String,
+}
+
+/// When a sign begins to rise.
+#[derive(ruvi::Item)]
+pub struct Lagna {
+    pub sign: String,
+    pub begins: String,
+    /// At the moment that the page is for.
+    pub rising: bool,
+}
+
+/// A house of the chart, with the number of its sign and who is in it.
+#[derive(ruvi::Item)]
+pub struct House {
+    pub sign: String,
+    pub grahas: String,
+    pub x: f32,
+    pub y: f32,
+}
+
+/// The middle of each house, from the lagna on, in parts of the chart.
+const HOUSES: [(f32, f32); 12] = [
+    (0.5, 0.25),
+    (0.25, 0.1),
+    (0.118, 0.25),
+    (0.25, 0.5),
+    (0.118, 0.75),
+    (0.25, 0.9),
+    (0.5, 0.75),
+    (0.75, 0.9),
+    (0.882, 0.75),
+    (0.75, 0.5),
+    (0.882, 0.25),
+    (0.75, 0.1),
+];
+
 /// What the page shows.
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub enum Mode {
     #[default]
     Day,
-    Hours,
     Month,
-    /// As in the printed panchangs: a half month on a page, by tithi, with
-    /// the grahas at sunrise in four numbers.
+    /// The panchang of half a month.
     Book,
 }
 
 impl Mode {
-    const ALL: [(Mode, &str); 4] =
-        [(Mode::Day, "day"), (Mode::Hours, "hours"), (Mode::Month, "month"), (Mode::Book, "book")];
+    const ALL: [(Mode, &str); 3] = [(Mode::Day, "day"), (Mode::Month, "month"), (Mode::Book, "book")];
 
     pub fn name(self) -> &'static str {
         Mode::ALL[self as usize].1
@@ -122,7 +181,6 @@ impl std::str::FromStr for At {
 pub struct Degrees {
     pub title: String,
     pub monthly: bool,
-    pub hourly: bool,
     pub book: bool,
     /// As typed. While it makes no sense, the last one that did counts.
     pub time: String,
@@ -133,12 +191,22 @@ pub struct Degrees {
     pub rows: Vec<GrahaRow>,
     #[ruvi(max = 9)]
     pub names: Vec<GrahaName>,
-    /// The days of the month, or the hours of the day.
+    /// The days of the month.
     #[ruvi(max = 31)]
     pub days: Vec<DegreeDay>,
     /// All but the Moon's, which the day page has.
     #[ruvi(max = 16)]
     pub entries: Vec<Entry>,
+
+    #[ruvi(max = 6)]
+    pub columns: Vec<GrahaName>,
+    #[ruvi(max = 20)]
+    pub patro: Vec<PatroDay>,
+    /// Of one day, and the chart of its moment; none near the poles.
+    #[ruvi(max = 12)]
+    pub lagnas: Vec<Lagna>,
+    #[ruvi(max = 12)]
+    pub houses: Vec<House>,
 
     /// The day, or any of the month.
     on: Date,
@@ -183,7 +251,7 @@ impl Degrees {
     pub fn step(&mut self, by: i32) {
         if self.mode == Mode::Book {
             // The day before this half month, or after it.
-            let edge = if by < 0 { self.days.first() } else { self.days.last() };
+            let edge = if by < 0 { self.patro.first() } else { self.patro.last() };
             let on = edge.map_or(self.on, |d| d.on);
             self.go_to(on.saturating_add(jiff::Span::new().days(by.signum())));
             self.set(self.at);
@@ -199,11 +267,6 @@ impl Degrees {
         self.set(self.at);
     }
 
-    pub fn show_hours(&mut self) {
-        self.mode = Mode::Hours;
-        self.set(self.at);
-    }
-
     pub fn show_month(&mut self) {
         self.mode = Mode::Month;
         self.set(if self.at == At::Now { USUAL } else { self.at });
@@ -214,12 +277,10 @@ impl Degrees {
         self.set(self.at);
     }
 
-    /// A day of the month's table, or an hour of the day's.
+    /// A day of the month's table.
     pub fn pick(&mut self, index: usize) {
         if let Some(day) = self.days.get(index) {
-            let (on, at) = (day.on, day.at);
-            self.go_to(on);
-            self.at = at.map_or(if self.mode == Mode::Book { At::Sunrise } else { self.at }, At::Clock);
+            self.go_to(day.on);
             self.show_day();
         }
     }
@@ -243,7 +304,7 @@ impl Degrees {
         if self.at == At::Now {
             self.at = self.clock_now();
         }
-        if let Some(at) = people::time(&plain(&self.time)) {
+        if let Some(at) = typed::time(&plain(&self.time)) {
             self.at = At::Clock(at);
         }
         self.fill();
@@ -251,7 +312,8 @@ impl Degrees {
 
     /// The clock went on.
     pub fn tick(&mut self) {
-        if self.at == At::Now || self.mode == Mode::Hours {
+        // Half a month is the same all day.
+        if self.at == At::Now && self.mode != Mode::Book {
             self.set(self.at);
         }
     }
@@ -292,12 +354,16 @@ impl Degrees {
     fn fill(&mut self) {
         (self.at_now, self.at_sunrise, self.at_sunset) =
             (self.at == At::Now, self.at == At::Sunrise, self.at == At::Sunset);
-        (self.monthly, self.hourly) = (self.mode == Mode::Month, self.mode == Mode::Hours);
-        self.book = self.mode == Mode::Book;
+        (self.monthly, self.book) = (self.mode == Mode::Month, self.mode == Mode::Book);
         self.names = (0..9).map(|i| GrahaName { name: self.voice.name("grahas", i).into() }).collect();
+        self.rows.clear();
+        self.days.clear();
+        self.entries.clear();
+        self.patro.clear();
+        self.lagnas.clear();
+        self.houses.clear();
         match self.mode {
             Mode::Day => self.fill_day(),
-            Mode::Hours => self.fill_hours(),
             Mode::Month => self.fill_month(),
             Mode::Book => self.fill_book(),
         }
@@ -313,46 +379,13 @@ impl Degrees {
                 degree: voice.digits(degree),
                 sign: voice.sign(sign(g)).into(),
                 minutes: voice.digits(minutes),
-                full: voice.digits(format!("{:.2}°", (g.longitude * 100.0).floor() / 100.0)),
                 nakshatra: voice.nakshatra((g.longitude * 27.0 / 360.0) as u32 % 27).into(),
                 pada: voice.fill("pada", &[&((g.longitude * 108.0 / 360.0) as u32 % 4 + 1).to_string()]),
                 retrograde: g.retrograde && i < 7,
             }
         };
         self.rows = grahas(self.moment(self.on)).iter().enumerate().map(row).collect();
-        self.days.clear();
-        self.entries.clear();
-    }
-
-    /// Sunrise, every full hour of the clock after it, and sunset.
-    fn fill_hours(&mut self) {
-        let voice = &self.voice;
-        self.title = title(voice, self.on);
-        let sun = voice.site.sun(self.on);
-        let rise = voice.site.local(sun.rise);
-        let past = f64::from(rise.minute()) * 60.0 + f64::from(rise.second());
-        let mut times = vec![(sun.rise, "sunrise")];
-        let mut hour = sun.rise.floor() - past + 3600.0;
-        while hour < sun.set {
-            times.push((hour, ""));
-            hour += 3600.0;
-        }
-        times.push((sun.set, "sunset"));
-        let now = voice.now();
-        let ends = times.iter().skip(1).map(|t| t.0).chain([sun.set]);
-        let row = |(&(t, what), end): (&(f64, &str), f64)| DegreeDay {
-            day: voice.clock(t),
-            // In polar day and night there is neither.
-            weekday: if what.is_empty() || !sun.real { String::new() } else { voice.word(what) },
-            time: String::new(),
-            today: t <= now && now < end,
-            places: places(voice, t),
-            on: self.on,
-            at: Some(voice.site.local(t).time()),
-        };
-        self.days = times.iter().zip(ends).map(row).collect();
-        self.rows.clear();
-        self.entries.clear();
+        self.draw(self.moment(self.on));
     }
 
     fn fill_book(&mut self) {
@@ -384,40 +417,108 @@ impl Degrees {
         let month = Month::of(Limb::Tithi.span(first.1));
         let dates = format!("{} – {} {}", voice.day_month(first.0), voice.day_month(last.0), voice.digits(last.0.year()));
         self.title = format!("{}  ·  {dates}", voice.half_month(month, first.2));
+        let days: Vec<Date> = all.iter().map(|d| d.0).collect();
+        self.fill_patro(&days);
+    }
+
+    /// What each of these days has, and until when.
+    fn fill_patro(&mut self, days: &[Date]) {
+        let voice = &self.voice;
+        let site = &voice.site;
+        let (Some(&first), Some(&last)) = (days.first(), days.last()) else {
+            return;
+        };
         let today = voice.today();
-        // Books part the numbers with the sign that ends a verse.
-        let part = if voice.lang.code == "en" { "-" } else { "।" };
-        let row = |&(on, rise, tithi): &(Date, f64, u32)| {
-            // The new moon is the thirtieth.
-            let number = if tithi == 29 { 30 } else { tithi % 15 + 1 };
-            let place = |(i, g): (usize, &Graha)| {
-                let s = (g.longitude * 3600.0) as u32;
-                let (degrees, minutes, seconds) = (s / 3600 % 30, s / 60 % 60, s % 60);
-                DegreePlace {
-                    degree: voice.digits(format!("{}{part}{degrees:02}{part}{minutes:02}{part}{seconds:02}", sign(g))),
-                    sign: voice.sign(sign(g)).into(),
-                    retrograde: g.retrograde && i < 7,
-                }
+        let name = |name: &str| GrahaName { name: name.into() };
+        self.columns = (0..4).map(|i| name(voice.name("limbs", i))).chain([1, 0].map(|i| name(voice.name("grahas", i)))).collect();
+        let all = kept(first, last, site);
+        let row = |&on: &Date| {
+            let day = Day::new(on, site);
+            let rise = day.sun.rise;
+            // Those that end that day, or else the one that lasts all of it.
+            let cell = |spans: &[Span], most: usize, name: &dyn Fn(u32) -> &'static str| PatroCell {
+                parts: spans
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, s)| *i == 0 || s.end < day.next_rise)
+                    .take(most)
+                    .map(|(_, s)| PatroPart {
+                        name: name(s.index).into(),
+                        end: voice.until(s.end, on),
+                    })
+                    .collect(),
             };
-            DegreeDay {
-                day: format!("{} {}", voice.digits(number), voice.short_weekday(on)),
-                weekday: voice.day_month(on),
-                time: String::new(),
+            let moon = &day.moon_sign;
+            let next = moon.get(1).map(|s| format!("{} → {}", voice.clock_on(s.start, on), voice.sign(s.index)));
+            let sun = |t: f64| if day.sun.real { voice.clock(t) } else { "—".into() };
+            let part = |name: String, end: String| PatroCell { parts: vec![PatroPart { name, end }] };
+            let marks: Vec<Kept> = all.iter().filter(|(d, _)| *d == on).map(|(_, k)| *k).collect();
+            // From when, until when, or both, if it is all on that day.
+            let shade = bhadra(rise, day.next_rise).map(|b| {
+                let from = if b.start >= rise { voice.clock_on(b.start, on) + " " } else { String::new() };
+                let to = if b.end <= day.next_rise { format!(" {}", voice.clock_on(b.end, on)) } else { String::new() };
+                format!("{}{} {from}→{to}", voice.name("karanas", 6), voice.colon())
+            });
+            PatroDay {
+                day: format!("{} {}", voice.digits(on.day()), voice.short_weekday(on)),
+                date: voice.name("gregorian", on.month() as usize - 1).into(),
+                sunday: day.weekday == 0,
                 today: on == today,
-                places: grahas(rise).iter().enumerate().map(place).collect(),
+                cells: vec![
+                    cell(&day.tithi, 3, &|n| voice.tithi(n)),
+                    cell(&day.nakshatra, 3, &|n| voice.nakshatra(n)),
+                    cell(&day.yoga, 3, &|n| voice.name("yogas", n as usize)),
+                    // Books have only that of the sunrise.
+                    cell(&day.karana, 1, &|n| voice.name("karanas", names::karana(n))),
+                    part(voice.sign(moon[0].index).into(), next.unwrap_or_default()),
+                    part(format!("↑ {}", sun(day.sun.rise)), format!("↓ {}", sun(day.sun.set))),
+                ],
+                kept: marks.iter().map(|k| voice.kept(*k)).collect::<Vec<_>>().join("  ·  "),
+                major: marks.iter().any(|k| k.is_major()),
+                bhadra: shade.unwrap_or_default(),
                 on,
-                at: None,
             }
         };
-        self.days = all.iter().map(row).collect();
-        self.rows.clear();
-        self.entries.clear();
+        self.patro = days.iter().map(row).collect();
+    }
+
+    /// The chart of a moment, and the lagnas of its day.
+    fn draw(&mut self, t: f64) {
+        let voice = &self.voice;
+        let Some(rising) = lagna(voice.site.lat, voice.site.lon, t) else {
+            return;
+        };
+        let first = (rising / 30.0) as u32 % 12;
+        let all = grahas(t);
+        let house = |(i, (x, y)): (usize, &(f32, f32))| {
+            let there = (first + i as u32) % 12;
+            let who: Vec<_> = (0..9).filter(|g| sign(&all[*g]) == there).map(|g| voice.name("graha_short", g)).collect();
+            // Of 308 pixels, with 72 by 60 for each house.
+            House { sign: voice.digits(there + 1), grahas: who.join(" "), x: x * 308.0 - 36.0, y: y * 308.0 - 30.0 }
+        };
+        self.houses = HOUSES.iter().enumerate().map(house).collect();
+        // The day begins at sunrise, in the middle of a lagna: its last one.
+        let Some(starts) = lagna_starts(voice.site.lat, voice.site.lon, voice.site.sun(self.on).rise) else {
+            return;
+        };
+        let mut order: Vec<u32> = (0..12).collect();
+        order.sort_by(|a, b| starts[*a as usize].total_cmp(&starts[*b as usize]));
+        let lagna = |n: u32| Lagna {
+            sign: voice.sign(n).into(),
+            begins: voice.clock_on(starts[n as usize], self.on),
+            rising: n == first,
+        };
+        self.lagnas = order.into_iter().map(lagna).collect();
+    }
+
+    /// A day of the half month's table.
+    pub fn date(&self, index: usize) -> Option<Date> {
+        self.patro.get(index).map(|d| d.on)
     }
 
     fn fill_month(&mut self) {
         let voice = &self.voice;
         let month = self.on.first_of_month();
-        self.rows.clear();
         self.title = voice.month_year(month);
         let (by_sun, today) = (self.at_sunrise || self.at_sunset, voice.today());
         let day = |n: i8| {
@@ -430,7 +531,6 @@ impl Degrees {
                 today: on == today,
                 places: places(voice, t),
                 on,
-                at: None,
             }
         };
         let days = (1..=month.days_in_month()).map(day).collect();
@@ -456,7 +556,8 @@ fn places(voice: &Voice, t: f64) -> Vec<DegreePlace> {
     let place = |(i, g): (usize, &Graha)| {
         let (degree, minutes) = split(g.longitude);
         DegreePlace {
-            degree: voice.digits(format!("{degree}{}", minutes.replace(' ', ""))),
+            // The seconds are on the day's own page.
+            degree: voice.digits(format!("{degree}{}", minutes.split(' ').next().unwrap_or_default())),
             sign: voice.sign(sign(g)).into(),
             // The nodes always go backwards, so it says nothing of them.
             retrograde: g.retrograde && i < 7,

@@ -3,13 +3,13 @@
 import "theme.rui";
 import { space } from "ruvi:kit";
 import "stores/almanac.rs";
-import { nav-button, page-tab, pick-one, switch-row, big-button, text-box, labeled-box } from "components";
-import { day-page, month-page, year-page, muhurat-page, family-page, degrees-page } from "pages";
+import { nav-button, day-name, page-tab, pick-one, switch-row, big-button, text-box, labeled-box, fact } from "components";
+import { day-page, month-page, year-page, muhurat-page, degrees-page } from "pages";
 </rscript>
 
 <template title="Nitya Panchang" app-id="nitya-panchang" icon="assets/icon.png" width="1040" height="860" min-width="400" min-height="600" bg="$bg">
     <col align="center" @keydown.left="almanac.turn(-1)" @keydown.right="almanac.turn(1)" @keydown.t="almanac.today"
-         @keydown.m="almanac.open_month" @keydown.d="almanac.open_day">
+         @keydown.m="almanac.open_month" @keydown.d="almanac.open_day" @keydown.g="almanac.choose_date">
         <col max-width="1080" class="p-4 gap-4">
             <col v-if="!almanac.printing" class="gap-2 lg:flex-row lg:items-center lg:justify-between">
                 <row role="tablist" class="w-fit p-1 gap-1 flex-wrap rounded-xl bg-surface border border-line">
@@ -21,8 +21,8 @@ import { day-page, month-page, year-page, muhurat-page, family-page, degrees-pag
                         <text class="text-sm font-semibold text-text whitespace-nowrap">{{ almanac.place }}</text>
                     </row>
                     <space />
-                    <nav-button icon="download" :aria-label="almanac.words.share" @click="almanac.open_sharing" />
-                    <nav-button icon="settings" :aria-label="almanac.words.settings" @click="almanac.settings_open = true" />
+                    <nav-button icon="download" :aria-label="almanac.words.share" :tip="almanac.words.share" @click="almanac.open_sharing" />
+                    <nav-button icon="settings" :aria-label="almanac.words.settings" :tip="almanac.words.settings" @click="almanac.settings_open = true" />
                 </row>
             </col>
             <text v-else class="text-sm font-semibold text-muted">{{ almanac.words.panchang }}  ·  {{ almanac.place }}</text>
@@ -31,7 +31,6 @@ import { day-page, month-page, year-page, muhurat-page, family-page, degrees-pag
             <month-page v-else-if="almanac.page == 'month'" />
             <year-page v-else-if="almanac.page == 'year'" />
             <muhurat-page v-else-if="almanac.page == 'muhurat'" />
-            <family-page v-else-if="almanac.page == 'family'" />
             <degrees-page v-else />
         </col>
 
@@ -41,9 +40,95 @@ import { day-page, month-page, year-page, muhurat-page, family-page, degrees-pag
                 <big-button :label="almanac.words.picture" :main="false" @click="almanac.share_picture" />
                 <big-button :label="almanac.words.pdf" :main="false" @click="almanac.share_pdf" />
                 <big-button :label="almanac.words.calendar" :main="false" @click="almanac.share_calendar" />
-                <text v-if="almanac.page != 'family'" class="text-xs text-muted">{{ almanac.words.calendar_hint }}</text>
+                <text class="text-xs text-muted">{{ almanac.words.calendar_hint }}</text>
                 <text v-if="almanac.busy" class="text-[13] text-muted">…</text>
                 <text v-if="almanac.saved != ''" class="text-[13] text-text">{{ almanac.saved }}</text>
+            </col>
+        </overlay>
+
+        <overlay v-if="almanac.glance.open" position="center" backdrop="#0b0e2499" @close="almanac.close_glance">
+            <scroll class="panel w-[400] max-h-screen gap-3" @keydown.left="almanac.glance_on(-1)" @keydown.right="almanac.glance_on(1)">
+                <row class="items-center gap-3">
+                    <box class="w-12 h-12 overflow-hidden rounded-full bg-night">
+                        <img src="assets/moon.png" width="1440" height="48" :left="almanac.glance.phase * -48" top="0" alt="" />
+                    </box>
+                    <col class="gap-0">
+                        <text class="text-lg font-bold text-text">{{ almanac.glance.date }}</text>
+                        <text class="text-[13] text-muted">{{ almanac.glance.lunar }}</text>
+                    </col>
+                    <row class="w-fit gap-0">
+                        <nav-button icon="chevron_left" aria-label="Previous day" @click="almanac.glance_on(-1)" />
+                        <nav-button icon="chevron_right" aria-label="Next day" @click="almanac.glance_on(1)" />
+                    </row>
+                </row>
+                <col v-for="l in almanac.glance.limbs" class="gap-2">
+                    <box class="h-px bg-line" />
+                    <row class="gap-3">
+                        <box class="w-20"><text class="text-[13] text-muted">{{ l.label }}</text></box>
+                        <col class="gap-1">
+                            <row v-for="p in l.parts" class="gap-x-2 flex-wrap items-center justify-between" :opacity="p.over ? 0.6 : 1">
+                                <box class="w-fit"><text class="text-sm font-semibold whitespace-nowrap" :color="p.now ? $good : $text">{{ p.name }}</text></box>
+                                <box class="w-fit"><text class="text-xs text-muted whitespace-nowrap">{{ p.until }}</text></box>
+                            </row>
+                        </col>
+                    </row>
+                </col>
+                <col v-if="almanac.glance.good != ''" class="px-3 py-2 gap-0 rounded-lg bg-good-bg">
+                    <text class="text-sm font-semibold text-good">{{ almanac.glance.good }}</text>
+                    <text class="text-sm font-semibold text-text">{{ almanac.glance.good_time }}</text>
+                </col>
+                <col v-if="almanac.glance.eclipse != ''" class="px-3 py-2 gap-0 rounded-lg" :bg="almanac.glance.eclipse_time == '' ? $surface-2 : $avoid-bg">
+                    <text class="text-sm font-semibold" :color="almanac.glance.eclipse_time == '' ? $muted : $avoid">{{ almanac.glance.eclipse }}</text>
+                    <text class="text-[13] text-text">{{ almanac.glance.eclipse_time == '' ? almanac.words.not_seen : almanac.glance.eclipse_time }}</text>
+                    <text v-if="almanac.glance.sutak != ''" class="text-[13] text-text">{{ almanac.glance.sutak }}</text>
+                </col>
+                <col v-if="almanac.glance.kept.len > 0" class="gap-1">
+                    <row v-for="k in almanac.glance.kept" class="px-3 py-2 rounded-lg" :bg="k.major ? $avoid-bg : $surface-2">
+                        <text class="text-sm font-semibold" :color="k.major ? $avoid : $accent">{{ k.name }}</text>
+                    </row>
+                </col>
+                <col v-if="almanac.glance.pujas.len > 0" class="gap-1.5">
+                    <col v-for="p in almanac.glance.pujas" class="gap-0">
+                        <text class="text-[13]" :color="p.now ? $good : $muted">{{ p.name }}</text>
+                        <text class="text-[15] font-semibold" :color="p.now ? $good : $text">{{ p.time }}</text>
+                    </col>
+                </col>
+                <box class="h-px bg-line" />
+                <fact :label="almanac.words.sunrise" :value="almanac.glance.sunrise" />
+                <fact :label="almanac.words.sunset" :value="almanac.glance.sunset" />
+                <fact :label="almanac.glance.rahu_name" :value="almanac.glance.rahu" color="$avoid" />
+                <row class="gap-2">
+                    <big-button :label="almanac.words.done" :main="false" @click="almanac.close_glance" />
+                    <big-button :label="almanac.words.whole_day" @click="almanac.open_glance" />
+                </row>
+            </scroll>
+        </overlay>
+
+        <overlay v-if="almanac.dating" position="center" backdrop="#0b0e2499" @close="almanac.close_dates">
+            <col class="panel w-[420]">
+                <text class="title">{{ almanac.words.go_to_date }}</text>
+                <text-box v-model="almanac.typed_date" :hint="almanac.words.event_date" @changed="almanac.read_date" @entered="almanac.go_to_typed" />
+                <text v-if="almanac.bad_date" class="text-xs text-avoid">{{ almanac.words.event_date }}, 1900 – 2100</text>
+                <row class="items-center">
+                    <nav-button icon="angle-double-left" aria-label="Previous year" @click="almanac.step_dates(-12)" />
+                    <nav-button icon="chevron_left" aria-label="Previous month" @click="almanac.step_dates(-1)" />
+                    <box class="items-center"><text class="text-sm font-bold text-text">{{ almanac.dates_title }}</text></box>
+                    <nav-button icon="chevron_right" aria-label="Next month" @click="almanac.step_dates(1)" />
+                    <nav-button icon="angle-double-right" aria-label="Next year" @click="almanac.step_dates(12)" />
+                </row>
+                <row class="gap-1">
+                    <day-name v-for="(w, i) in almanac.week_names" :text="w.name" :sunday="i == 0" />
+                </row>
+                <col class="gap-1">
+                    <row v-for="(w, wi) in almanac.dates" class="gap-1">
+                        <box v-for="(d, di) in w.days" class="tap h-9" :disabled="d.day == ''" @click="almanac.pick_date(wi, di)"
+                             :bg="d.day == '' ? transparent : d.open ? $accent : $surface-2"
+                             :border="d.today ? '2 ' + $marigold : '2 ' + transparent">
+                            <text class="text-sm font-semibold" :color="d.open ? $on-accent : d.sunday ? $avoid : $text">{{ d.day }}</text>
+                        </box>
+                    </row>
+                </col>
+                <big-button :label="almanac.words.go_to_today" :main="false" @click="almanac.go_to_now" />
             </col>
         </overlay>
 
@@ -95,6 +180,15 @@ import { day-page, month-page, year-page, muhurat-page, family-page, degrees-pag
                         <box v-for="(l, i) in almanac.languages" role="radio" :aria-checked="l.chosen" class="tap w-[92] h-9 border border-line"
                              :bg="l.chosen ? $accent : $surface-2" @click="almanac.pick_language(i)">
                             <text class="text-sm font-semibold whitespace-nowrap" :color="l.chosen ? $on-accent : $text">{{ l.name }}</text>
+                        </box>
+                    </row>
+                </col>
+                <col class="gap-1.5">
+                    <text class="text-[13] font-semibold text-muted">{{ almanac.words.look }}</text>
+                    <row role="radiogroup" :aria-label="almanac.words.look" class="p-1 gap-1 rounded-xl bg-surface-2 border border-line">
+                        <box v-for="(l, i) in almanac.looks" role="radio" :aria-checked="l.chosen" class="tap min-h-9 py-1 px-1"
+                             :bg="l.chosen ? $accent : transparent" @click="almanac.pick_look(i)">
+                            <text class="text-sm font-semibold text-center" :color="l.chosen ? $on-accent : $muted">{{ l.name }}</text>
                         </box>
                     </row>
                 </col>

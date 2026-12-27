@@ -7,11 +7,12 @@ pub mod lang;
 pub mod muhurta;
 pub mod names;
 pub mod panchang;
-pub mod people;
 pub mod places;
+pub mod puja;
 pub mod remind;
 pub mod settings;
 pub mod share;
+pub mod typed;
 pub mod voice;
 
 pub mod ui {

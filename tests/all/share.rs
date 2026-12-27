@@ -1,11 +1,10 @@
 //! Files made from a page, and the reminders.
 
-use nitya_panchang::people::{Kind, Person};
 use nitya_panchang::remind::due;
 use nitya_panchang::settings::Settings;
 use nitya_panchang::share::{Picture, calendar, save_page};
 use nitya_panchang::voice::Voice;
-use jiff::civil::{date, time};
+use jiff::civil::date;
 
 fn picture(width: usize, height: usize) -> Picture {
     // A dark panel of 80 rows, then 20 light ones, over and over.
@@ -64,15 +63,26 @@ fn saves_every_page() {
         return;
     };
     let app = std::path::Path::new(env!("CARGO_BIN_EXE_nitya-panchang"));
-    let save = |page: &str, end: &str| {
-        let view = format!("{page} 2026-11-08 2026-11-01 2026 2027-01-01 0 2026-12-01 05:30:00 month");
-        let file = folder.join(format!("saved-{page}.{end}"));
-        save_page(app, &view, end == "pdf", &file).unwrap();
-        assert!(std::fs::metadata(file).unwrap().len() > 10_000);
-    };
     // One after the other, as in the app: a file each time.
-    for (page, end) in [("day", "png"), ("month", "pdf"), ("year", "pdf"), ("muhurat", "pdf"), ("family", "png"), ("degrees", "png")] {
-        save(page, end);
+    for (page, mode, end, full) in [
+        ("day", "month", "png", 7800),
+        ("month", "month", "pdf", 7800),
+        ("year", "month", "png", 8100),
+        ("year", "month", "pdf", 8100),
+        ("muhurat", "month", "pdf", 7800),
+        ("degrees", "month", "png", 7800),
+        ("degrees", "book", "png", 7800),
+    ] {
+        // 2026 has an extra month, and with it the most fasts.
+        let view = format!("{page} 2026-11-08 2026-11-01 2026 2027-01-01 0 2026-12-01 05:30:00 {mode}");
+        let file = folder.join(format!("saved-{page}-{mode}.{end}"));
+        save_page(app, &view, end == "pdf", &file).unwrap();
+        assert!(std::fs::metadata(&file).unwrap().len() > 10_000);
+        // Room left at the end was cut off, so nothing was below it.
+        if end == "png" {
+            let height = Picture::open(&file).unwrap().height;
+            assert!(height < full - 40, "{page} {mode}: {height}");
+        }
     }
 }
 
@@ -98,46 +108,32 @@ fn reminders_come_once_and_in_time() {
     let set = Settings { lang: "en", remind_fasts: true, remind_rahu: true, ..Settings::parse("own_digits = false") };
     let voice = Voice::new(set, None);
     // Mokshada Ekadashi is on the 20th.
-    let told = due(&voice, &[], at(19, 17, 59), at(19, 18, 0));
+    let told = due(&voice, at(19, 17, 59), at(19, 18, 0));
     assert_eq!(told.len(), 1, "{told:?}");
     assert_eq!((told[0].title.as_str(), told[0].text.as_str()), ("Tomorrow: Mokshada Ekadashi", "Sunday 20 December"));
-    assert!(due(&voice, &[], at(19, 18, 0), at(19, 18, 1)).is_empty(), "only once");
-    assert_eq!(due(&voice, &[], at(18, 9, 0), at(19, 22, 0)).len(), 1, "the computer was off at six");
-    assert!(due(&voice, &[], at(19, 9, 0), at(20, 6, 0)).is_empty(), "too late");
+    assert!(due(&voice, at(19, 18, 0), at(19, 18, 1)).is_empty(), "only once");
+    assert_eq!(due(&voice, at(18, 9, 0), at(19, 22, 0)).len(), 1, "the computer was off at six");
+    assert!(due(&voice, at(19, 9, 0), at(20, 6, 0)).is_empty(), "too late");
     // Rahu Kaal of Thursday is 1:38 to 2:55 PM.
-    assert!(due(&voice, &[], at(24, 13, 0), at(24, 13, 20)).is_empty());
-    let told = due(&voice, &[], at(24, 13, 0), at(24, 13, 25));
+    assert!(due(&voice, at(24, 13, 0), at(24, 13, 20)).is_empty());
+    let told = due(&voice, at(24, 13, 0), at(24, 13, 25));
     assert_eq!(told[0].title, "Rahu Kaal: 1:38 PM – 2:55 PM");
     let off = Voice::new(Settings { remind_fasts: false, remind_rahu: false, ..voice.set.clone() }, None);
-    assert!(due(&off, &[], at(19, 9, 0), at(19, 18, 5)).is_empty());
+    assert!(due(&off, at(19, 9, 0), at(19, 18, 5)).is_empty());
 
     // 3 March 2026: sutak from 9:39 AM, told the evening before too.
     let on = |hour, minute| at(24 - 296, hour, minute);
-    let told = due(&voice, &[], on(-6, -1), on(-6, 1));
+    let told = due(&voice, on(-6, -1), on(-6, 1));
     assert!(told.len() == 1 && told[0].title.contains("Chandra Grahan"), "{told:?}");
-    assert!(due(&voice, &[], on(7, 0), on(8, 30)).is_empty());
-    let told = due(&voice, &[], on(8, 30), on(8, 45));
+    assert!(due(&voice, on(7, 0), on(8, 30)).is_empty());
+    let told = due(&voice, on(8, 30), on(8, 45));
     assert!(told.len() == 1 && told[0].title.starts_with("Partial Chandra Grahan: 6:26 PM – 6:4"), "{told:?}");
     assert!(told[0].text.starts_with("Sutak: 9:39 AM – 6:4"), "{told:?}");
-    assert!(due(&voice, &[], on(8, 45), on(9, 0)).is_empty(), "only once");
+    assert!(due(&voice, on(8, 45), on(9, 0)).is_empty(), "only once");
     // On most days there is nothing to find, and that has to be quick.
     let begin = std::time::Instant::now();
-    (0..100).for_each(|i| drop(due(&voice, &[], on(9, i), on(9, i))));
+    (0..100).for_each(|i| drop(due(&voice, on(9, i), on(9, i))));
     println!("one look takes {:?}", begin.elapsed() / 100);
-
-    let born = Person {
-        name: "Asha".into(),
-        kind: Kind::Birthday,
-        date: date(2007, 12, 25),
-        time: time(12, 0, 0, 0),
-        place: String::new(),
-        lat: 28.6,
-        lon: 77.2,
-        zone: "Asia/Kolkata".into(),
-    };
-    let next = born.next(date(2026, 12, 1), &voice.site).unwrap();
-    let eve = voice.site.midnight(next) - 6.0 * 3600.0;
-    assert!(due(&voice, &[born], eve - 60.0, eve + 60.0)[0].title.contains("Asha (Birthday)"));
 }
 
 #[test]

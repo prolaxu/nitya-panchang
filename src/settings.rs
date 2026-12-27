@@ -4,6 +4,7 @@ use crate::lang;
 use crate::panchang::Site;
 use crate::places::Places;
 use jiff::tz::TimeZone;
+use ruvi::theme::Mode;
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, PartialEq, Debug)]
@@ -19,10 +20,12 @@ pub struct Settings {
     pub amanta: bool,
     /// The digits of the language's own script, like १२३.
     pub own_digits: bool,
-    /// A notice on the evening before a festival, fast or family date.
+    /// A notice on the evening before a festival or fast.
     pub remind_fasts: bool,
     /// A notice a quarter of an hour before Rahu Kaal.
     pub remind_rahu: bool,
+    /// Dark, light, or as the system is.
+    pub look: Mode,
 }
 
 impl Default for Settings {
@@ -40,6 +43,7 @@ impl Default for Settings {
             own_digits: lang::Lang::new(lang).own_digits(),
             remind_fasts: false,
             remind_rahu: false,
+            look: Mode::Auto,
         }
     }
 }
@@ -88,6 +92,7 @@ impl Settings {
                 "own_digits" => own_digits = Some(value == "true"),
                 "remind_fasts" => s.remind_fasts = value == "true",
                 "remind_rahu" => s.remind_rahu = value == "true",
+                "look" => s.look = value.parse().unwrap_or(s.look),
                 _ => {}
             }
         }
@@ -107,7 +112,7 @@ impl Settings {
     pub fn text(&self) -> String {
         format!(
             "place = {}\nlatitude = {}\nlongitude = {}\nzone = {}\nlanguage = {}\nclock_24 = {}\namanta = {}\n\
-             own_digits = {}\nremind_fasts = {}\nremind_rahu = {}\n",
+             own_digits = {}\nremind_fasts = {}\nremind_rahu = {}\nlook = {}\n",
             self.place,
             self.lat,
             self.lon,
@@ -117,7 +122,8 @@ impl Settings {
             self.amanta,
             self.own_digits,
             self.remind_fasts,
-            self.remind_rahu
+            self.remind_rahu,
+            self.look
         )
     }
 
